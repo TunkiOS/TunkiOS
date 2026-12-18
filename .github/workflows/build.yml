@@ -1,0 +1,48 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fetch the base tree and check every patch applies, on a cheap runner.
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/prepare.sh configs/amd64-uefi.conf output/amd64-uefi
+
+  # Build the replaced frameworks on macOS, which catches host-specific
+  # problems before the long image build. Images cannot be built here.
+  frameworks-macos:
+    needs: prepare
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - run: scripts/prepare.sh configs/amd64-uefi.conf output/amd64-uefi
+      - name: Build the SwiftUI package
+        run: |
+          system=$(nix eval --impure --raw --expr builtins.currentSystem)
+          TARGET="legacyPackages.$system.pd.x86_64.swiftui" \
+            scripts/build.sh configs/amd64-uefi.conf output/amd64-uefi --print-build-logs
+
+  # The bootable amd64 UEFI image, built on the self-hosted Linux runner, which
+  # has the disk space and memory a hosted runner lacks.
+  image-linux:
+    needs: prepare
+    runs-on: [self-hosted, linux, x64, optiplex]
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/prepare.sh configs/amd64-uefi.conf output/amd64-uefi
+      - run: scripts/build.sh configs/amd64-uefi.conf output/amd64-uefi --max-jobs 2 --print-build-logs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tunkios-amd64-uefi
+          path: output/amd64-uefi/result/
+          if-no-files-found: error
