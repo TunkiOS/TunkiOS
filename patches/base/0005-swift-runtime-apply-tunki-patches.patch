@@ -1,0 +1,25 @@
+diff --git a/nix/pkgs/apple/swift-runtime.nix b/nix/pkgs/apple/swift-runtime.nix
+index 0dca7a06..243f9f12 100644
+--- a/nix/pkgs/apple/swift-runtime.nix
++++ b/nix/pkgs/apple/swift-runtime.nix
+@@ -58,6 +58,10 @@ let
+     hash = "sha256-wpMJ9jS/SYrYOyoEj/vIedDPF4urM4cG0TKBUqL3K9w=";
+   };
+ 
++  # TunkiOS/frameworks' changes to the runtime sources: the prespecializations and _StringGuts accessors
++  # the SDKs' Swift interface declares
++  runtimePatches = [ ../../../tunki/frameworks/Scripts/swift-runtime-prespecialize.patch ];
++
+   # strong /usr/lib/swift dependencies of real apps that only need to exist for now
+   placeholders = [
+     "AVFoundation" "CoreAudio" "CoreImage" "CoreMIDI" "CoreMedia" "DataDetection"
+@@ -119,6 +123,9 @@ stdenv.mkDerivation {
+     S=$W/swift
+     cp -r ${swiftSrc} $S
+     chmod -R u+w $S
++    for p in ${lib.concatStringsSep " " (map (p: "${p}") runtimePatches)}; do
++      patch -p1 -d $S < $p
++    done
+     cmake -P $S/Runtimes/Resync.cmake > /dev/null
+     STAGE=$W/stage
+     RES=$W/res
