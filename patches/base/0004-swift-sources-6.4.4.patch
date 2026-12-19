@@ -1,0 +1,310 @@
+diff --git a/nix/pkgs/apple/appintents.nix b/nix/pkgs/apple/appintents.nix
+index df46e92f..0709c43c 100644
+--- a/nix/pkgs/apple/appintents.nix
++++ b/nix/pkgs/apple/appintents.nix
+@@ -23,8 +23,8 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   installName = "/System/Library/Frameworks/AppIntents.framework/Versions/A/AppIntents";
+   coreSpotlight = "/System/Library/Frameworks/CoreSpotlight.framework/Versions/A/CoreSpotlight";
+diff --git a/nix/pkgs/apple/cryptokit.nix b/nix/pkgs/apple/cryptokit.nix
+index 0237cd7c..1f4b338d 100644
+--- a/nix/pkgs/apple/cryptokit.nix
++++ b/nix/pkgs/apple/cryptokit.nix
+@@ -23,8 +23,8 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   # the CryptoKit API, Apache-2.0, with BoringSSL under its OpenSSL/ISC licences
+   swiftCrypto = fetchFromGitHub {
+diff --git a/nix/pkgs/apple/swift-app-objects.nix b/nix/pkgs/apple/swift-app-objects.nix
+index f2610441..2c554382 100644
+--- a/nix/pkgs/apple/swift-app-objects.nix
++++ b/nix/pkgs/apple/swift-app-objects.nix
+@@ -20,8 +20,8 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+ in
+ stdenv.mkDerivation {
+diff --git a/nix/pkgs/apple/swift-foundation-overlay.nix b/nix/pkgs/apple/swift-foundation-overlay.nix
+index 6eb4084d..96cbea48 100644
+--- a/nix/pkgs/apple/swift-foundation-overlay.nix
++++ b/nix/pkgs/apple/swift-foundation-overlay.nix
+@@ -25,8 +25,8 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   # the last release that still carried the open-source Darwin overlay
+   swift54 = fetchFromGitHub {
+@@ -39,7 +39,7 @@ let
+ in
+ stdenv.mkDerivation {
+   pname = "puredarwin-swift-foundation-overlay";
+-  version = "6.3.3";
++  version = "6.4.4";
+ 
+   dontUnpack = true;
+   outputs = [ "out" "dev" ];
+diff --git a/nix/pkgs/apple/swift-foundation.nix b/nix/pkgs/apple/swift-foundation.nix
+index 7c67ff8d..f6c673fa 100644
+--- a/nix/pkgs/apple/swift-foundation.nix
++++ b/nix/pkgs/apple/swift-foundation.nix
+@@ -1,4 +1,4 @@
+-# swift-foundation.nix - swift-foundation (FoundationEssentials and the collections it uses) of Swift 6.3.3,
++# swift-foundation.nix - swift-foundation (FoundationEssentials and the collections it uses) of Swift 6.4.4,
+ # built on the swift runtime and Synchronization as /usr/lib/swift
+ # Copyright (c) 2026 The PureDarwin Project, SPDX-License-Identifier: MPL-2.0 OR BSD-2-Clause
+ { stdenv
+@@ -24,20 +24,20 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   sfSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift-foundation";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-sXlA1n7SmgneUxsS7+/xNwbIOyGvLmofNXxrIG1Pq9w=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   icuSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift-foundation-icu";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-+Syca40t4KYTs6Y0qgfntziUebEmHdq1tNNbLau4bwc=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   collectionsSrc = fetchFromGitHub {
+     owner = "apple";
+@@ -48,7 +48,7 @@ let
+ in
+ stdenv.mkDerivation {
+   pname = "puredarwin-swift-foundation";
+-  version = "6.3.3";
++  version = "6.4.4";
+ 
+   dontUnpack = true;
+   outputs = [ "out" "dev" ];
+diff --git a/nix/pkgs/apple/swift-frameworks.nix b/nix/pkgs/apple/swift-frameworks.nix
+index 9403326e..c167c6c2 100644
+--- a/nix/pkgs/apple/swift-frameworks.nix
++++ b/nix/pkgs/apple/swift-frameworks.nix
+@@ -48,8 +48,8 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   frameworks = {
+     CoreGraphics = coregraphics;
+diff --git a/nix/pkgs/apple/swift-runtime.nix b/nix/pkgs/apple/swift-runtime.nix
+index d2e1569b..0dca7a06 100644
+--- a/nix/pkgs/apple/swift-runtime.nix
++++ b/nix/pkgs/apple/swift-runtime.nix
+@@ -26,7 +26,7 @@
+ , combineSrc
+ }:
+ 
+-# the Swift 6.3.3 runtime (stdlib, Concurrency, Onone) built from swift.org
++# the Swift 6.4.4 runtime (stdlib, Concurrency, Onone) built from swift.org
+ # sources with ObjC interop, plus the Darwin-platform overlays, as /usr/lib/swift.
+ # The Foundation module is swift-foundation-overlay.nix.
+ let
+@@ -39,8 +39,8 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   # the last releases that still carried the open-source Darwin overlays
+   swift54 = fetchFromGitHub {
+@@ -67,7 +67,7 @@ let
+ in
+ stdenv.mkDerivation {
+   pname = "puredarwin-swift-runtime";
+-  version = "6.3.3";
++  version = "6.4.4";
+ 
+   dontUnpack = true;
+   outputs = [ "out" "dev" ];
+@@ -246,7 +246,7 @@ stdenv.mkDerivation {
+   # the upstream sources it is built from, for their licence and NOTICE files
+   passthru.licenceSrcs = [ swiftSrc ];
+   meta = {
+-    description = "Swift 6.3.3 runtime and Darwin overlays for PureDarwin (/usr/lib/swift)";
++    description = "Swift 6.4.4 runtime and Darwin overlays for PureDarwin (/usr/lib/swift)";
+     license = lib.licenses.asl20;
+     platforms = lib.platforms.unix;
+   };
+diff --git a/nix/pkgs/apple/swift-supplemental.nix b/nix/pkgs/apple/swift-supplemental.nix
+index cbce382e..73ce9bf4 100644
+--- a/nix/pkgs/apple/swift-supplemental.nix
++++ b/nix/pkgs/apple/swift-supplemental.nix
+@@ -1,5 +1,5 @@
+ # swift-supplemental.nix - Observation, Synchronization, os and the string processing modules (_RegexParser,
+-# _StringProcessing, RegexBuilder) of Swift 6.3.3, built on the swift runtime as /usr/lib/swift
++# _StringProcessing, RegexBuilder) of Swift 6.4.4, built on the swift runtime as /usr/lib/swift
+ # Copyright (c) 2026 The PureDarwin Project, SPDX-License-Identifier: MPL-2.0 OR BSD-2-Clause
+ { stdenv
+ , lib
+@@ -24,20 +24,20 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   # _StringProcessing and RegexBuilder live in their own repository, pinned by the same tag
+   stringProcessing = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift-experimental-string-processing";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-ENnaw/1UN9PnVLTZujtpfGs5d1e3Z+5Z6EjiwM/8alU=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+ in
+ stdenv.mkDerivation {
+   pname = "puredarwin-swift-supplemental";
+-  version = "6.3.3";
++  version = "6.4.4";
+ 
+   dontUnpack = true;
+   outputs = [ "out" "dev" ];
+@@ -131,7 +131,7 @@ stdenv.mkDerivation {
+   # the upstream sources it is built from, for their licence and NOTICE files
+   passthru.licenceSrcs = [ swiftSrc stringProcessing ];
+   meta = {
+-    description = "Swift 6.3.3 Observation, Synchronization and string processing for PureDarwin (/usr/lib/swift)";
++    description = "Swift 6.4.4 Observation, Synchronization and string processing for PureDarwin (/usr/lib/swift)";
+     license = lib.licenses.asl20;
+     platforms = lib.platforms.unix;
+   };
+diff --git a/nix/pkgs/apple/swift-sysroot.nix b/nix/pkgs/apple/swift-sysroot.nix
+index 39ad0514..fa4f6762 100644
+--- a/nix/pkgs/apple/swift-sysroot.nix
++++ b/nix/pkgs/apple/swift-sysroot.nix
+@@ -1,5 +1,5 @@
+ # swift-sysroot.nix - the PD SDK with the PD dylibs, Foundation and CoreFoundation headers and the Swift clang
+-# modules (Darwin, Foundation, CoreFoundation, ObjectiveC, dispatch) that the Swift 6.3.3 builds and apps compile against
++# modules (Darwin, Foundation, CoreFoundation, ObjectiveC, dispatch) that the Swift 6.4.4 builds and apps compile against
+ # Copyright (c) 2026 The PureDarwin Project, SPDX-License-Identifier: MPL-2.0 OR BSD-2-Clause
+ { stdenv
+ , lib
+@@ -30,7 +30,7 @@ let
+ in
+ stdenv.mkDerivation {
+   pname = "puredarwin-swift-sysroot";
+-  version = "6.3.3";
++  version = "6.4.4";
+ 
+   dontUnpack = true;
+   nativeBuildInputs = [ python3 ];
+diff --git a/nix/pkgs/apple/swift-system.nix b/nix/pkgs/apple/swift-system.nix
+index f896cdb0..914632de 100644
+--- a/nix/pkgs/apple/swift-system.nix
++++ b/nix/pkgs/apple/swift-system.nix
+@@ -17,8 +17,8 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   # Apache-2.0. Built without SYSTEM_PACKAGE, so the module is System, the name the OS library has
+   src = fetchFromGitHub {
+diff --git a/nix/pkgs/apple/swift-tests.nix b/nix/pkgs/apple/swift-tests.nix
+index f70cba0f..705502bd 100644
+--- a/nix/pkgs/apple/swift-tests.nix
++++ b/nix/pkgs/apple/swift-tests.nix
+@@ -28,13 +28,13 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+ in
+ stdenv.mkDerivation {
+   pname = "puredarwin-swift-tests";
+-  version = "6.3.3";
++  version = "6.4.4";
+ 
+   dontUnpack = true;
+   dontFixup = true;
+diff --git a/nix/pkgs/apple/swiftui-samples.nix b/nix/pkgs/apple/swiftui-samples.nix
+index d445427f..8066ae0d 100644
+--- a/nix/pkgs/apple/swiftui-samples.nix
++++ b/nix/pkgs/apple/swiftui-samples.nix
+@@ -27,13 +27,13 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+ in
+ stdenv.mkDerivation {
+   pname = "puredarwin-swiftui-samples";
+-  version = "6.3.3";
++  version = "6.4.4";
+ 
+   dontUnpack = true;
+   dontFixup = true;
+diff --git a/nix/pkgs/apple/swiftui.nix b/nix/pkgs/apple/swiftui.nix
+index 3871ccf5..7c8a30b1 100644
+--- a/nix/pkgs/apple/swiftui.nix
++++ b/nix/pkgs/apple/swiftui.nix
+@@ -24,8 +24,8 @@ let
+   swiftSrc = fetchFromGitHub {
+     owner = "swiftlang";
+     repo = "swift";
+-    rev = "swift-6.3.3-RELEASE";
+-    hash = "sha256-7/jT/U0sOsr4iWnCluyUWjnD/XH5CnPyAG9EQ+Nq+tI=";
++    rev = "swift-6.4.4-RELEASE";
++    hash = "";
+   };
+   installName = "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI";
+   fw = "${swiftFrameworks.dev}/System/Library/Frameworks";
