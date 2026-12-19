@@ -1,5 +1,5 @@
 diff --git a/nix/pkgs/apple/swift-runtime.nix b/nix/pkgs/apple/swift-runtime.nix
-index 0dca7a06..243f9f12 100644
+index b09783bf..46f78e1d 100644
 --- a/nix/pkgs/apple/swift-runtime.nix
 +++ b/nix/pkgs/apple/swift-runtime.nix
 @@ -58,6 +58,10 @@ let
