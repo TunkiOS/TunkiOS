@@ -39,5 +39,14 @@ if [ -n "${DAEMONS_REV:-}" ]; then
         "$src/tunki/daemons/bluetoothd/Package.resolved" "$out/daemon-dependencies" "$src/tunki/daemons/vendor"
     git -C "$src" add -f tunki/daemons
 fi
+if [ -n "${PLATFORM_REV:-}" ]; then
+    if [ ! -d "$out/platform/.git" ]; then
+        git clone "$PLATFORM_URL" "$out/platform"
+    fi
+    git -C "$out/platform" fetch --quiet origin "$PLATFORM_REV"
+    mkdir -p "$src/tunki/platform"
+    git -C "$out/platform" archive "$PLATFORM_REV" | tar -x -C "$src/tunki/platform"
+    git -C "$src" add -f tunki/platform
+fi
 # Nix only sees files git tracks
 git -C "$src" add -A
