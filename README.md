@@ -25,7 +25,8 @@ make vm         # boot it in QEMU
 ```
 
 The Bluetooth validation image builds the Swift `bluetoothd` package from a
-pinned revision and stages the daemon, utility and launch service. Its package
+pinned revision and stages the daemon, utility, launch service and Darwin PAL
+Bluetooth provider. Its package
 sources are fetched before the isolated image build. It can be built with:
 
 ```sh
