@@ -9,7 +9,26 @@
 self:
 let
   frameworks = ./frameworks;
+  daemons = ./daemons;
 in
 {
   # swiftui = self.callPackage ./package/swiftui.nix { src = frameworks + "/SwiftUI"; };
+} // lib.optionalAttrs (builtins.pathExists (daemons + "/bluetoothd")) {
+  bluetooth = self.callPackage ./package/bluetoothd.nix {
+    stdenv = pkgs.stdenvNoCC;
+    inherit daemons frameworks;
+    swiftHostXML = pkgs.libxml2_13;
+    swiftHostClang = pkgs.llvmPackages.clang;
+    swiftHostLibc = pkgs.glibc;
+    ninja = pkgs.ninja;
+    platformSource = ./platform;
+    platform = self.callPackage ./package/bluetooth-pal.nix {
+      stdenv = pkgs.stdenvNoCC;
+      src = ./platform;
+      cmake = pkgs.cmake;
+      ldid = pkgs.ldid;
+    };
+    cmake = pkgs.cmake;
+    ldid = pkgs.ldid;
+  };
 }

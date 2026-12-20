@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fetches the base tree at its pinned revision, applies patches/base/*.patch
-# in order, and copies external/tunki and the frameworks tree into it.
+# in order, and copies external/tunki, the frameworks tree and optional daemon sources into it.
 # Usage: scripts/prepare.sh <config> <build directory>
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,9 +24,29 @@ cp -R "$here/external/tunki" "$src/tunki"
 if [ ! -d "$out/frameworks/.git" ]; then
     git clone "$FRAMEWORKS_URL" "$out/frameworks"
 fi
-git -C "$out/frameworks" fetch --quiet origin
-git -C "$out/frameworks" checkout --quiet "$FRAMEWORKS_REV"
+git -C "$out/frameworks" fetch --quiet origin "$FRAMEWORKS_REV"
+git -C "$out/frameworks" checkout --quiet --force FETCH_HEAD
 mkdir -p "$src/tunki/frameworks"
 git -C "$out/frameworks" archive HEAD | tar -x -C "$src/tunki/frameworks"
+if [ -n "${DAEMONS_REV:-}" ]; then
+    if [ ! -d "$out/daemons/.git" ]; then
+        git clone "$DAEMONS_URL" "$out/daemons"
+    fi
+    git -C "$out/daemons" fetch --quiet origin "$DAEMONS_REV"
+    mkdir -p "$src/tunki/daemons"
+    git -C "$out/daemons" archive "$DAEMONS_REV" | tar -x -C "$src/tunki/daemons"
+    python3 "$here/scripts/vendor-daemon-dependencies.py" \
+        "$src/tunki/daemons/bluetoothd/Package.resolved" "$out/daemon-dependencies" "$src/tunki/daemons/vendor"
+    git -C "$src" add -f tunki/daemons
+fi
+if [ -n "${PLATFORM_REV:-}" ]; then
+    if [ ! -d "$out/platform/.git" ]; then
+        git clone "$PLATFORM_URL" "$out/platform"
+    fi
+    git -C "$out/platform" fetch --quiet origin "$PLATFORM_REV"
+    mkdir -p "$src/tunki/platform"
+    git -C "$out/platform" archive "$PLATFORM_REV" | tar -x -C "$src/tunki/platform"
+    git -C "$src" add -f tunki/platform
+fi
 # Nix only sees files git tracks
 git -C "$src" add -A
