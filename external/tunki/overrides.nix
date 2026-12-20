@@ -18,6 +18,8 @@ in
     stdenv = pkgs.stdenvNoCC;
     inherit daemons frameworks;
     swiftHostXML = pkgs.libxml2_13;
+    swiftHostClang = pkgs.llvmPackages.clang;
+    swiftHostLibc = pkgs.glibc;
     platformSource = ./platform;
     platform = self.callPackage ./package/bluetooth-pal.nix {
       stdenv = pkgs.stdenvNoCC;
