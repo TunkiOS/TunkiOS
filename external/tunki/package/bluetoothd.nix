@@ -14,6 +14,8 @@
 , swiftSysroot
 , daemons
 , platform
+, platformSource
+, frameworks
 , targetTriple ? "x86_64-apple-darwin20.4"
 }:
 
@@ -86,6 +88,12 @@ in stdenv.mkDerivation {
       -DBLUETOOTHD_SDK_PATH="$work/MacOSX14.5.sdk" \
       -DBLUETOOTHD_SWIFT_FLAGS="$build_flags"
     cmake --build "$work/build"
+    bash ${./build-corebluetooth.sh} \
+      ${frameworks} ${platformSource} "$BLUETOOTHD_VENDOR_PATH" "$work/corebluetooth" \
+      ${arch}-apple-macosx26.5 "$work/MacOSX14.5.sdk" "$resource" "$work/stage" \
+      ${nativeLd}/bin/ld "$jobs" \
+      ${swiftFrameworks.dev}/System/Library/Frameworks \
+      ${swiftFoundationOverlay}/System/Library/Frameworks
     runHook postBuild
   '';
 
@@ -94,6 +102,12 @@ in stdenv.mkDerivation {
     cmake --install "$work/build" --prefix "$out"
     ldid -Sbluetoothd/Resources/bluetoothd.entitlements "$out/usr/sbin/bluetoothd"
     ldid -S "$out/usr/bin/btutil"
+    mkdir -p "$out/System/Library/Frameworks" "$out/System/Library/PrivateFrameworks"
+    cp -a "$work/corebluetooth/frameworks/CoreBluetooth.framework" "$out/System/Library/Frameworks/"
+    cp -a "$work/corebluetooth/frameworks/CoreBluetoothPrivate.framework" "$out/System/Library/PrivateFrameworks/"
+    ldid -S "$out/System/Library/Frameworks/CoreBluetooth.framework/Versions/A/CoreBluetooth"
+    ldid -S "$out/System/Library/PrivateFrameworks/CoreBluetoothPrivate.framework/Versions/A/CoreBluetoothPrivate"
+    install -Dm644 ${frameworks}/LICENSE "$out/usr/share/doc/bluetoothd/LICENSE.frameworks"
     install -Dm755 ${platform}/usr/lib/libTunkiPlatform.dylib "$out/usr/lib/libTunkiPlatform.dylib"
     install -Dm644 ${platform}/usr/share/doc/bluetooth-platform/LICENSE "$out/usr/share/doc/bluetooth-platform/LICENSE"
     install -Dm644 LICENSE "$out/usr/share/doc/bluetoothd/LICENSE"
@@ -103,6 +117,7 @@ in stdenv.mkDerivation {
     install -Dm644 vendor/swift-asn1/LICENSE.txt "$out/usr/share/doc/bluetoothd/LICENSE.asn1"
     install -Dm644 vendor/swift-asn1/NOTICE.txt "$out/usr/share/doc/bluetoothd/NOTICE.asn1"
     install -Dm644 vendor/swift-system/LICENSE.txt "$out/usr/share/doc/bluetoothd/LICENSE.system"
+    install -Dm644 vendor/socket/LICENSE "$out/usr/share/doc/bluetoothd/LICENSE.socket"
     runHook postInstall
   '';
 
