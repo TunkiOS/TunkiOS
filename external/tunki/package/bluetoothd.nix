@@ -13,6 +13,7 @@
 , cryptokit
 , swiftSysroot
 , daemons
+, platform
 , targetTriple ? "x86_64-apple-darwin20.4"
 }:
 
@@ -35,6 +36,8 @@ in stdenv.mkDerivation {
   buildPhase = ''
     runHook preBuild
     work="$TMPDIR/bluetooth-build"
+    jobs="''${NIX_BUILD_CORES:-2}"
+    if [ "$jobs" -lt 1 ]; then jobs=2; fi
     mkdir -p "$work/stage" "$work/cache" "$work/config" "$work/security"
     ln -s ${swiftSysroot} "$work/MacOSX14.5.sdk"
     for package in ${swiftRuntime.dev} ${swiftRuntime} ${swiftSupplemental.dev} ${swiftSupplemental} ${swiftFoundation.dev} ${swiftFoundation} ${swiftFoundationOverlay.dev} ${swiftFoundationOverlay} ${swiftFrameworks.dev} ${swiftFrameworks}; do
@@ -57,7 +60,7 @@ in stdenv.mkDerivation {
     export SWIFTPM_MODULECACHE_OVERRIDE="$work/module-cache"
     export BLUETOOTHD_VENDOR_PATH="$PWD/vendor"
     host_args=(--package-path "$BLUETOOTHD_VENDOR_PATH/Bluetooth" --scratch-path "$work/generator" --cache-path "$work/cache" --config-path "$work/config" --security-path "$work/security" --disable-sandbox --build-system native)
-    swift build "''${host_args[@]}" --product GenerateBluetooth -j "$NIX_BUILD_CORES"
+    swift build "''${host_args[@]}" --product GenerateBluetooth -j "$jobs"
     generator="$(swift build "''${host_args[@]}" --show-bin-path)/GenerateBluetooth"
     generated="$BLUETOOTHD_VENDOR_PATH/Bluetooth/Sources/Bluetooth/Generated"
     mkdir -p "$generated"
@@ -72,7 +75,7 @@ in stdenv.mkDerivation {
 
     # SwiftPM uses the existing target sysroot and runtime, while CMake stages
     # the two executables and launch configuration into the package output.
-    build_flags="--disable-sandbox;--build-system;native;--cache-path;$work/cache;--config-path;$work/config;--security-path;$work/security;-j;$NIX_BUILD_CORES"
+    build_flags="--disable-sandbox;--build-system;native;--cache-path;$work/cache;--config-path;$work/config;--security-path;$work/security;-j;$jobs"
     build_flags="$build_flags;-Xswiftc;-resource-dir;-Xswiftc;$resource;-Xswiftc;-ld-path=${nativeLd}/bin/ld"
     build_flags="$build_flags;-Xswiftc;-I;-Xswiftc;$work/stage;-Xswiftc;-I;-Xswiftc;$work/stage/_FoundationCShims;-Xswiftc;-L;-Xswiftc;$work/stage"
     build_flags="$build_flags;-Xswiftc;-F;-Xswiftc;${swiftFrameworks.dev}/System/Library/Frameworks;-Xswiftc;-F;-Xswiftc;${swiftFoundationOverlay}/System/Library/Frameworks;-Xswiftc;-F;-Xswiftc;${cryptokit}/System/Library/Frameworks"
@@ -91,12 +94,15 @@ in stdenv.mkDerivation {
     cmake --install "$work/build" --prefix "$out"
     ldid -Sbluetoothd/Resources/bluetoothd.entitlements "$out/usr/sbin/bluetoothd"
     ldid -S "$out/usr/bin/btutil"
+    install -Dm755 ${platform}/usr/lib/libTunkiPlatform.dylib "$out/usr/lib/libTunkiPlatform.dylib"
+    install -Dm644 ${platform}/usr/share/doc/bluetooth-platform/LICENSE "$out/usr/share/doc/bluetooth-platform/LICENSE"
     install -Dm644 LICENSE "$out/usr/share/doc/bluetoothd/LICENSE"
     install -Dm644 vendor/Bluetooth/LICENSE "$out/usr/share/doc/bluetoothd/LICENSE.bluetooth"
     install -Dm644 vendor/swift-crypto/LICENSE.txt "$out/usr/share/doc/bluetoothd/LICENSE.crypto"
     install -Dm644 vendor/swift-crypto/NOTICE.txt "$out/usr/share/doc/bluetoothd/NOTICE.crypto"
     install -Dm644 vendor/swift-asn1/LICENSE.txt "$out/usr/share/doc/bluetoothd/LICENSE.asn1"
     install -Dm644 vendor/swift-asn1/NOTICE.txt "$out/usr/share/doc/bluetoothd/NOTICE.asn1"
+    install -Dm644 vendor/swift-system/LICENSE.txt "$out/usr/share/doc/bluetoothd/LICENSE.system"
     runHook postInstall
   '';
 
