@@ -29,8 +29,9 @@ jobs:
     runs-on: [self-hosted, linux, x64, optiplex]
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
-        target: [amd64-uefi, amd64-uefi-bluetoothd]
+        target: [amd64-uefi-bluetoothd, amd64-uefi]
     steps:
       # The runner service starts without Nix on its PATH.
       - run: echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
