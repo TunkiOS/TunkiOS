@@ -24,7 +24,7 @@ in stdenv.mkDerivation {
     # archive writer in the cross build, including CMake's filelist form.
     mkdir -p "$TMPDIR/pal-tools"
     cat > "$TMPDIR/pal-tools/libtool" <<'ARCHIVE'
-    #!/usr/bin/env bash
+    #!${stdenv.shell}
     set -euo pipefail
     output=
     objects=()
