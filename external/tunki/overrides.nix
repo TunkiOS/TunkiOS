@@ -9,7 +9,15 @@
 self:
 let
   frameworks = ./frameworks;
+  daemons = ./daemons;
 in
 {
   # swiftui = self.callPackage ./package/swiftui.nix { src = frameworks + "/SwiftUI"; };
+} // lib.optionalAttrs (builtins.pathExists (daemons + "/bluetoothd")) {
+  bluetooth = self.callPackage ./package/bluetoothd.nix {
+    stdenv = pkgs.stdenvNoCC;
+    inherit daemons;
+    cmake = pkgs.cmake;
+    ldid = pkgs.ldid;
+  };
 }
