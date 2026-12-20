@@ -24,6 +24,18 @@ make            # amd64 UEFI image, output/amd64-uefi/result
 make vm         # boot it in QEMU
 ```
 
+The Bluetooth validation image builds the Swift `bluetoothd` package from a
+pinned revision and stages the daemon, utility and launch service. Its package
+sources are fetched before the isolated image build. It can be built with:
+
+```sh
+scripts/prepare.sh configs/amd64-uefi-bluetoothd.conf output/amd64-uefi-bluetoothd
+scripts/build.sh configs/amd64-uefi-bluetoothd.conf output/amd64-uefi-bluetoothd
+```
+
+The regular `amd64-uefi.conf` remains available during Bluetooth hardware and
+bond-migration acceptance testing.
+
 libobjc and Foundation stay the base's. SwiftUI is the first framework to
 be replaced.
 
