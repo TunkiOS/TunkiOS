@@ -24,8 +24,8 @@ cp -R "$here/external/tunki" "$src/tunki"
 if [ ! -d "$out/frameworks/.git" ]; then
     git clone "$FRAMEWORKS_URL" "$out/frameworks"
 fi
-git -C "$out/frameworks" fetch --quiet origin
-git -C "$out/frameworks" checkout --quiet "$FRAMEWORKS_REV"
+git -C "$out/frameworks" fetch --quiet origin "$FRAMEWORKS_REV"
+git -C "$out/frameworks" checkout --quiet --force FETCH_HEAD
 mkdir -p "$src/tunki/frameworks"
 git -C "$out/frameworks" archive HEAD | tar -x -C "$src/tunki/frameworks"
 if [ -n "${DAEMONS_REV:-}" ]; then
