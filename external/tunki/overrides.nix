@@ -17,6 +17,7 @@ in
   bluetooth = self.callPackage ./package/bluetoothd.nix {
     stdenv = pkgs.stdenvNoCC;
     inherit daemons frameworks;
+    swiftHostXML = pkgs.libxml2_13;
     platformSource = ./platform;
     platform = self.callPackage ./package/bluetooth-pal.nix {
       stdenv = pkgs.stdenvNoCC;
