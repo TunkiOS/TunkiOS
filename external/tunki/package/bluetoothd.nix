@@ -2,6 +2,7 @@
 , lib
 , fetchFromGitHub
 , cmake
+, ninja
 , ldid
 , swiftToolchain
 , swiftHostXML
@@ -33,22 +34,22 @@ in stdenv.mkDerivation {
   pname = "bluetoothd";
   version = "1";
   src = daemons;
-  nativeBuildInputs = [ cmake swiftToolchain swiftHostClang ldid ];
+  nativeBuildInputs = [ cmake ninja swiftToolchain swiftHostClang ldid ];
   dontConfigure = true;
   dontFixup = true;
 
   buildPhase = ''
     runHook preBuild
-    # The Ubuntu SwiftPM host executable requires libxml2.so.2, whereas the
+    # The Linux host toolchain uses libxml2.so.2, whereas the
     # pinned Nixpkgs default libxml2 uses a newer SONAME.
     export LD_LIBRARY_PATH="${lib.makeLibraryPath [ swiftHostXML ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     work="$TMPDIR/bluetooth-build"
     jobs="''${NIX_BUILD_CORES:-2}"
     if [ "$jobs" -lt 1 ]; then jobs=2; fi
-    mkdir -p "$work/stage" "$work/cache" "$work/config" "$work/security" "$work/module-cache"
+    mkdir -p "$work/stage" "$work/cache" "$work/module-cache"
     export XDG_CACHE_HOME="$work/cache"
     export CLANG_MODULE_CACHE_PATH="$work/module-cache"
-    # Manifest and generator executables link against Linux even in a Darwin
+    # The metadata generator links against Linux even in a Darwin
     # cross build. Use the native wrapped linker to find the Nix libc and CRT.
     cat > "$work/host-clang" <<'EOF'
     #!${stdenv.shell}
@@ -59,26 +60,36 @@ in stdenv.mkDerivation {
     done
     exec ${swiftHostClang}/bin/clang "$@" -fuse-ld=bfd
     EOF
-    # Swift's Clang importer discovers libc from the compiler sysroot, rather
-    # than CPATH. Build a Linux sysroot view for host-only module imports.
+    # The native metadata generator imports Linux libc through a host-only
+    # sysroot; every target module is built against the Darwin SDK below.
     mkdir -p "$work/host-sysroot/usr"
     ln -s ${swiftHostLibc.dev}/include "$work/host-sysroot/usr/include"
-    cat > "$work/host-frontend" <<'EOF'
+    chmod +x "$work/host-clang"
+    export SWIFT_DRIVER_CLANG_EXEC="$work/host-clang"
+
+    # CMake's Darwin static-library rule invokes libtool with a file list.
+    cat > "$work/libtool" <<'ARCHIVE'
     #!${stdenv.shell}
-    for argument in "$@"; do
-      case "$argument" in
-        *-apple-*) exec ${swiftToolchain}/bin/swift-frontend "$@" ;;
+    set -euo pipefail
+    output=
+    objects=()
+    while (( $# )); do
+      case "$1" in
+        -static|-no_warning_for_no_symbols|-D) shift ;;
+        -o) output=$2; shift 2 ;;
+        -filelist)
+          while IFS= read -r object; do objects+=("$object"); done < "$2"
+          shift 2 ;;
+        -*) echo "unsupported archive option: $1" >&2; exit 1 ;;
+        *) objects+=("$1"); shift ;;
       esac
     done
-    host_sysroot="$(dirname "$0")/host-sysroot"
-    exec ${swiftToolchain}/bin/swift-frontend "$@" -Xcc "--sysroot=$host_sysroot"
-    EOF
-    chmod +x "$work/host-clang" "$work/host-frontend"
-    export SWIFT_DRIVER_CLANG_EXEC="$work/host-clang"
-    export SWIFT_DRIVER_SWIFT_FRONTEND_EXEC="$work/host-frontend"
-    printf '%s\n' 'import Glibc' 'print("Swift host environment ready")' > "$work/host-probe.swift"
-    swiftc -v -module-cache-path "$work/module-cache" "$work/host-probe.swift" -o "$work/host-probe"
-    "$work/host-probe"
+    test -n "$output"
+    rm -f "$output"
+    exec ${swiftToolchain}/bin/llvm-ar --format=darwin rcs "$output" "''${objects[@]}"
+    ARCHIVE
+    chmod +x "$work/libtool"
+    export PATH="$work:$PATH"
     ln -s ${swiftSysroot} "$work/MacOSX14.5.sdk"
     # The daemon and CoreBluetooth only need the runtime, supplemental
     # overlays and Foundation. The UI framework bundle is built independently
@@ -94,45 +105,30 @@ in stdenv.mkDerivation {
     ln -s ${swiftSrc}/apinotes "$resource/apinotes"
     printf '%s\n' 'extern module SwiftShims "shims/module.modulemap"' 'extern module _SwiftConcurrencyShims "shims/module.modulemap"' 'extern module SwiftOverlayShims "shims/module.modulemap"' > "$resource/module.modulemap"
 
-    # Generate assigned-number definitions for the host before passing a Darwin
-    # resource directory to the target Swift compiler. The generator and its
-    # metadata come from the pinned dependency snapshot.
-    export SWIFTPM_ENABLE_MACROS=0
-    export SWIFTPM_ENABLE_PLUGINS=1
-    export SWIFTCI_USE_LOCAL_DEPS=1
-    export SWIFTPM_MODULECACHE_OVERRIDE="$work/module-cache"
-    export BLUETOOTHD_VENDOR_PATH="$PWD/vendor"
-    host_args=(--package-path "$BLUETOOTHD_VENDOR_PATH/Bluetooth" --scratch-path "$work/generator" --cache-path "$work/cache" --config-path "$work/config" --security-path "$work/security" --disable-sandbox --build-system native)
-    swift build "''${host_args[@]}" --product GenerateBluetooth -j "$jobs"
-    generator="$(swift build "''${host_args[@]}" --show-bin-path)/GenerateBluetooth"
-    generated="$BLUETOOTHD_VENDOR_PATH/Bluetooth/Sources/Bluetooth/Generated"
-    mkdir -p "$generated"
-    "$generator" companyIdentifier "$generated/CompanyIdentifiers.swift"
-    "$generator" companyIdentifierMetadata "$generated/CompanyIdentifierNames.swift"
-    "$generator" unitIdentifier "$generated/UnitIdentifiers.swift"
-    for category in Service Characteristic Descriptor Member Declaration; do
-      "$generator" uuid "$category" "$generated/''${category}UUID.swift"
-    done
-    "$generator" uuidMetadata "$generated/BluetoothUUIDMetadataNames.swift"
-    export SWIFTPM_ENABLE_PLUGINS=0
-
-    # SwiftPM uses the existing target sysroot and runtime, while CMake stages
-    # the two executables and launch configuration into the package output.
-    build_flags="--disable-sandbox;--build-system;native;--cache-path;$work/cache;--config-path;$work/config;--security-path;$work/security;-j;$jobs"
-    build_flags="$build_flags;-Xswiftc;-resource-dir;-Xswiftc;$resource;-Xswiftc;-ld-path=${nativeLd}/bin/ld"
-    build_flags="$build_flags;-Xswiftc;-I;-Xswiftc;$work/stage;-Xswiftc;-I;-Xswiftc;$work/stage/_FoundationCShims;-Xswiftc;-L;-Xswiftc;$work/stage"
-    build_flags="$build_flags;-Xswiftc;-F;-Xswiftc;${swiftFoundationOverlay}/System/Library/Frameworks;-Xswiftc;-F;-Xswiftc;${cryptokit}/System/Library/Frameworks"
-    build_flags="$build_flags;-Xcc;-U__OPTIMIZE__;-Xlinker;-rpath;-Xlinker;/usr/lib/swift"
-    cmake -S bluetoothd -B "$work/build" \
+    # Build the daemon and public Swift dependency libraries directly through
+    # CMake. The manifest and package manager are not used in this build.
+    target=${arch}-apple-macosx26.5
+    swift_flags="-resource-dir $resource -ld-path=${nativeLd}/bin/ld -I $work/stage -I $work/stage/_FoundationCShims -L $work/stage"
+    swift_flags="$swift_flags -F ${swiftFoundationOverlay}/System/Library/Frameworks -F ${cryptokit}/System/Library/Frameworks -Xcc -U__OPTIMIZE__ -Xlinker -rpath -Xlinker /usr/lib/swift"
+    cmake -S bluetoothd -B "$work/build" -G Ninja \
+      -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR=${arch} \
+      -DCMAKE_OSX_SYSROOT="$work/MacOSX14.5.sdk" -DCMAKE_OSX_DEPLOYMENT_TARGET=26.5 \
+      -DCMAKE_C_COMPILER=${swiftToolchain}/bin/clang -DCMAKE_CXX_COMPILER=${swiftToolchain}/bin/clang++ \
+      -DCMAKE_ASM_COMPILER=${swiftToolchain}/bin/clang -DCMAKE_Swift_COMPILER=${swiftToolchain}/bin/swiftc \
+      -DCMAKE_C_COMPILER_TARGET="$target" -DCMAKE_CXX_COMPILER_TARGET="$target" \
+      -DCMAKE_ASM_COMPILER_TARGET="$target" -DCMAKE_Swift_COMPILER_TARGET="$target" \
+      -DCMAKE_LIBTOOL="$work/libtool" -DCMAKE_AR=${swiftToolchain}/bin/llvm-ar \
+      -DCMAKE_RANLIB=${swiftToolchain}/bin/llvm-ranlib \
+      -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DCMAKE_Swift_FLAGS="$swift_flags" \
       -DCMAKE_BUILD_TYPE=Release -DBLUETOOTHD_PURE_DARWIN=ON \
-      -DBLUETOOTHD_SWIFT_TARGET=${arch}-apple-macosx26.5 \
-      -DBLUETOOTHD_SDK_PATH="$work/MacOSX14.5.sdk" \
-      -DBLUETOOTHD_SWIFT_FLAGS="$build_flags"
-    cmake --build "$work/build"
+      -DBLUETOOTHD_VENDOR_PATH="$PWD/vendor" \
+      -DBLUETOOTHD_HOST_SWIFT_COMPILER=${swiftToolchain}/bin/swiftc \
+      "-DBLUETOOTHD_HOST_SWIFT_FLAGS=-Xcc;--sysroot=$work/host-sysroot"
+    cmake --build "$work/build" --parallel "$jobs"
     bash ${./build-corebluetooth.sh} \
-      ${frameworks} ${platformSource} "$BLUETOOTHD_VENDOR_PATH" "$work/corebluetooth" \
-      ${arch}-apple-macosx26.5 "$work/MacOSX14.5.sdk" "$resource" "$work/stage" \
-      ${nativeLd}/bin/ld "$jobs" \
+      ${frameworks} ${platformSource} "$work/build" "$work/corebluetooth" \
+      "$target" "$work/MacOSX14.5.sdk" "$resource" "$work/stage" \
+      ${nativeLd}/bin/ld \
       ${swiftFoundationOverlay}/System/Library/Frameworks
     runHook postBuild
   '';
@@ -142,6 +138,7 @@ in stdenv.mkDerivation {
     cmake --install "$work/build" --prefix "$out"
     ldid -Sbluetoothd/Resources/bluetoothd.entitlements "$out/usr/sbin/bluetoothd"
     ldid -S "$out/usr/bin/btutil"
+    for library in "$out/usr/lib/"*.dylib; do ldid -S "$library"; done
     mkdir -p "$out/System/Library/Frameworks" "$out/System/Library/PrivateFrameworks"
     cp -a "$work/corebluetooth/frameworks/CoreBluetooth.framework" "$out/System/Library/Frameworks/"
     cp -a "$work/corebluetooth/frameworks/CoreBluetoothPrivate.framework" "$out/System/Library/PrivateFrameworks/"
