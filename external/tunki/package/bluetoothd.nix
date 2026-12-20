@@ -9,7 +9,6 @@
 , swiftSupplemental
 , swiftFoundation
 , swiftFoundationOverlay
-, swiftFrameworks
 , cryptokit
 , swiftSysroot
 , daemons
@@ -42,7 +41,10 @@ in stdenv.mkDerivation {
     if [ "$jobs" -lt 1 ]; then jobs=2; fi
     mkdir -p "$work/stage" "$work/cache" "$work/config" "$work/security"
     ln -s ${swiftSysroot} "$work/MacOSX14.5.sdk"
-    for package in ${swiftRuntime.dev} ${swiftRuntime} ${swiftSupplemental.dev} ${swiftSupplemental} ${swiftFoundation.dev} ${swiftFoundation} ${swiftFoundationOverlay.dev} ${swiftFoundationOverlay} ${swiftFrameworks.dev} ${swiftFrameworks}; do
+    # The daemon and CoreBluetooth only need the runtime, supplemental
+    # overlays and Foundation. The UI framework bundle is built independently
+    # by images that include graphics.
+    for package in ${swiftRuntime.dev} ${swiftRuntime} ${swiftSupplemental.dev} ${swiftSupplemental} ${swiftFoundation.dev} ${swiftFoundation} ${swiftFoundationOverlay.dev} ${swiftFoundationOverlay}; do
       cp -rT --no-preserve=mode "$package/usr/lib/swift" "$work/stage"
     done
     resource="$work/resource"
@@ -80,7 +82,7 @@ in stdenv.mkDerivation {
     build_flags="--disable-sandbox;--build-system;native;--cache-path;$work/cache;--config-path;$work/config;--security-path;$work/security;-j;$jobs"
     build_flags="$build_flags;-Xswiftc;-resource-dir;-Xswiftc;$resource;-Xswiftc;-ld-path=${nativeLd}/bin/ld"
     build_flags="$build_flags;-Xswiftc;-I;-Xswiftc;$work/stage;-Xswiftc;-I;-Xswiftc;$work/stage/_FoundationCShims;-Xswiftc;-L;-Xswiftc;$work/stage"
-    build_flags="$build_flags;-Xswiftc;-F;-Xswiftc;${swiftFrameworks.dev}/System/Library/Frameworks;-Xswiftc;-F;-Xswiftc;${swiftFoundationOverlay}/System/Library/Frameworks;-Xswiftc;-F;-Xswiftc;${cryptokit}/System/Library/Frameworks"
+    build_flags="$build_flags;-Xswiftc;-F;-Xswiftc;${swiftFoundationOverlay}/System/Library/Frameworks;-Xswiftc;-F;-Xswiftc;${cryptokit}/System/Library/Frameworks"
     build_flags="$build_flags;-Xcc;-U__OPTIMIZE__;-Xlinker;-rpath;-Xlinker;/usr/lib/swift"
     cmake -S bluetoothd -B "$work/build" \
       -DCMAKE_BUILD_TYPE=Release -DBLUETOOTHD_PURE_DARWIN=ON \
@@ -92,7 +94,6 @@ in stdenv.mkDerivation {
       ${frameworks} ${platformSource} "$BLUETOOTHD_VENDOR_PATH" "$work/corebluetooth" \
       ${arch}-apple-macosx26.5 "$work/MacOSX14.5.sdk" "$resource" "$work/stage" \
       ${nativeLd}/bin/ld "$jobs" \
-      ${swiftFrameworks.dev}/System/Library/Frameworks \
       ${swiftFoundationOverlay}/System/Library/Frameworks
     runHook postBuild
   '';
