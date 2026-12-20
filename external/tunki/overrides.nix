@@ -17,6 +17,12 @@ in
   bluetooth = self.callPackage ./package/bluetoothd.nix {
     stdenv = pkgs.stdenvNoCC;
     inherit daemons;
+    platform = self.callPackage ./package/bluetooth-pal.nix {
+      stdenv = pkgs.stdenvNoCC;
+      src = ./platform;
+      cmake = pkgs.cmake;
+      ldid = pkgs.ldid;
+    };
     cmake = pkgs.cmake;
     ldid = pkgs.ldid;
   };
