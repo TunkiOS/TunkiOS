@@ -45,7 +45,9 @@ in stdenv.mkDerivation {
     work="$TMPDIR/bluetooth-build"
     jobs="''${NIX_BUILD_CORES:-2}"
     if [ "$jobs" -lt 1 ]; then jobs=2; fi
-    mkdir -p "$work/stage" "$work/cache" "$work/config" "$work/security"
+    mkdir -p "$work/stage" "$work/cache" "$work/config" "$work/security" "$work/module-cache"
+    export XDG_CACHE_HOME="$work/cache"
+    export CLANG_MODULE_CACHE_PATH="$work/module-cache"
     # Manifest and generator executables link against Linux even in a Darwin
     # cross build. Use the native wrapped linker to find the Nix libc and CRT.
     cat > "$work/host-clang" <<'EOF'
@@ -70,7 +72,7 @@ in stdenv.mkDerivation {
     export SWIFT_DRIVER_CLANG_EXEC="$work/host-clang"
     export SWIFT_DRIVER_SWIFT_FRONTEND_EXEC="$work/host-frontend"
     printf '%s\n' 'import Glibc' 'print("Swift host environment ready")' > "$work/host-probe.swift"
-    swiftc -v "$work/host-probe.swift" -o "$work/host-probe"
+    swiftc -v -module-cache-path "$work/module-cache" "$work/host-probe.swift" -o "$work/host-probe"
     "$work/host-probe"
     ln -s ${swiftSysroot} "$work/MacOSX14.5.sdk"
     # The daemon and CoreBluetooth only need the runtime, supplemental
