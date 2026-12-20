@@ -16,7 +16,8 @@ in
 } // lib.optionalAttrs (builtins.pathExists (daemons + "/bluetoothd")) {
   bluetooth = self.callPackage ./package/bluetoothd.nix {
     stdenv = pkgs.stdenvNoCC;
-    inherit daemons;
+    inherit daemons frameworks;
+    platformSource = ./platform;
     platform = self.callPackage ./package/bluetooth-pal.nix {
       stdenv = pkgs.stdenvNoCC;
       src = ./platform;
