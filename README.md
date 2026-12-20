@@ -25,9 +25,10 @@ make vm         # boot it in QEMU
 ```
 
 The Bluetooth validation image builds the Swift `bluetoothd` package from a
-pinned revision and stages the daemon, utility, launch service and Darwin PAL
-Bluetooth provider. Its package
-sources are fetched before the isolated image build. It can be built with:
+pinned revision and stages the daemon, utility, launch service, Darwin PAL
+Bluetooth provider and CoreBluetooth frameworks with matching interface
+versions. All dependency sources are fetched before the isolated image build.
+It can be built with:
 
 ```sh
 scripts/prepare.sh configs/amd64-uefi-bluetoothd.conf output/amd64-uefi-bluetoothd
