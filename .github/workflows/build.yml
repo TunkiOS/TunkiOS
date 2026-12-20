@@ -38,7 +38,7 @@ jobs:
       - run: scripts/prepare.sh configs/${{ matrix.target }}.conf output/${{ matrix.target }}
       - name: Build Bluetooth package
         if: matrix.target == 'amd64-uefi-bluetoothd'
-        run: TARGET=bluetooth scripts/build.sh configs/${{ matrix.target }}.conf output/${{ matrix.target }} --max-jobs 2 --print-build-logs
+        run: TARGET=pd.x86_64.bluetooth scripts/build.sh configs/${{ matrix.target }}.conf output/${{ matrix.target }} --max-jobs 2 --print-build-logs
       - run: scripts/build.sh configs/${{ matrix.target }}.conf output/${{ matrix.target }} --max-jobs 2 --print-build-logs
       - uses: actions/upload-artifact@v4
         with:
