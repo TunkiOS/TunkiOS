@@ -22,10 +22,33 @@ jobs:
       - uses: actions/checkout@v4
       - run: scripts/prepare.sh configs/${{ matrix.target }}.conf output/${{ matrix.target }}
 
+  # Compile the Bluetooth package independently of the bootable image. The
+  # container uses the runner's existing Nix store and build daemon so cached
+  # target SDK packages remain available.
+  bluetooth-package:
+    needs: prepare
+    runs-on: [self-hosted, linux, x64, optiplex]
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/prepare.sh configs/amd64-uefi-bluetoothd.conf output/amd64-uefi-bluetoothd
+      - name: Cross-compile Bluetooth package in Docker
+        run: |
+          docker run --rm --platform linux/amd64 \
+            --volume /nix:/nix \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            --workdir "$GITHUB_WORKSPACE" \
+            --env NIX_REMOTE=daemon \
+            --env 'NIX_CONFIG=experimental-features = nix-command flakes' \
+            --env TARGET=pd.x86_64.bluetooth \
+            --env PATH=/nix/var/nix/profiles/default/bin:/usr/bin:/bin \
+            ubuntu:24.04 \
+            scripts/build.sh configs/amd64-uefi-bluetoothd.conf output/amd64-uefi-bluetoothd \
+              --max-jobs 2 --print-build-logs
+
   # The bootable amd64 UEFI image, built on the self-hosted Linux runner, which
   # has the disk space and memory a hosted runner lacks.
   image-linux:
-    needs: prepare
+    needs: [prepare, bluetooth-package]
     runs-on: [self-hosted, linux, x64, optiplex]
     strategy:
       fail-fast: false
@@ -37,9 +60,6 @@ jobs:
       - run: echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
       - uses: actions/checkout@v4
       - run: scripts/prepare.sh configs/${{ matrix.target }}.conf output/${{ matrix.target }}
-      - name: Build Bluetooth package
-        if: matrix.target == 'amd64-uefi-bluetoothd'
-        run: TARGET=pd.x86_64.bluetooth scripts/build.sh configs/${{ matrix.target }}.conf output/${{ matrix.target }} --max-jobs 2 --print-build-logs
       - run: scripts/build.sh configs/${{ matrix.target }}.conf output/${{ matrix.target }} --max-jobs 2 --print-build-logs
       - uses: actions/upload-artifact@v4
         with:
