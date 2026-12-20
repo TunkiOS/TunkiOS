@@ -4,6 +4,7 @@
 , cmake
 , ldid
 , swiftToolchain
+, swiftHostXML
 , nativeLd
 , swiftRuntime
 , swiftSupplemental
@@ -36,6 +37,9 @@ in stdenv.mkDerivation {
 
   buildPhase = ''
     runHook preBuild
+    # The Ubuntu SwiftPM host executable requires libxml2.so.2, whereas the
+    # pinned Nixpkgs default libxml2 uses a newer SONAME.
+    export LD_LIBRARY_PATH="${lib.makeLibraryPath [ swiftHostXML ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     work="$TMPDIR/bluetooth-build"
     jobs="''${NIX_BUILD_CORES:-2}"
     if [ "$jobs" -lt 1 ]; then jobs=2; fi
