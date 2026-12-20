@@ -59,6 +59,10 @@ in stdenv.mkDerivation {
     done
     exec ${swiftHostClang}/bin/clang "$@" -fuse-ld=bfd
     EOF
+    # Swift's Clang importer discovers libc from the compiler sysroot, rather
+    # than CPATH. Build a Linux sysroot view for host-only module imports.
+    mkdir -p "$work/host-sysroot/usr"
+    ln -s ${swiftHostLibc.dev}/include "$work/host-sysroot/usr/include"
     cat > "$work/host-frontend" <<'EOF'
     #!${stdenv.shell}
     for argument in "$@"; do
@@ -66,7 +70,8 @@ in stdenv.mkDerivation {
         *-apple-*) exec ${swiftToolchain}/bin/swift-frontend "$@" ;;
       esac
     done
-    exec env CPATH="${swiftHostLibc.dev}/include" ${swiftToolchain}/bin/swift-frontend "$@"
+    host_sysroot="$(dirname "$0")/host-sysroot"
+    exec ${swiftToolchain}/bin/swift-frontend "$@" -Xcc "--sysroot=$host_sysroot"
     EOF
     chmod +x "$work/host-clang" "$work/host-frontend"
     export SWIFT_DRIVER_CLANG_EXEC="$work/host-clang"
