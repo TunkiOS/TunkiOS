@@ -92,7 +92,9 @@ no_interrupt_masked_debug=1 rd=md0 pdmsm=1 pdmsmtest=1`.
 
 `SC7180` is the SC8280XP configuration rebuilt with `-mcpu=cortex-a55`. The
 SC8280XP kernel is built for the Cortex-A78C and dies before its console starts,
-because the SC7180 boots on an A55. The board header adds two things:
+because the SC7180 boots on an A55. The board's kernel, driver and image changes
+are commits on the `darwin` submodule's `tunki` branch. The board header adds two
+things:
 
 - `PD_EARLY_RAMLOG_PHYS 0xffec7000`: start-up checkpoints written into the ring.
 - `PD_EARLY_FAULT_CATCH`: commented out. It sends EL1 faults to a dump in the
@@ -171,10 +173,10 @@ A healthy start reads `K1234Mmabcdefghijk`, followed by `printf initialized`.
    - **Watchdog:** only the Allwinner board's code pets the loader's watchdog, so
      it reset the board about 32 s after the loader started.
 
-   Fixed by `0030-xnu-gicv3-timer-intid-and-qcom-watchdog.patch`. The timer's
+   Fixed in the kernel's `osfmk/arm64/sleh.c` and `cpu.c`. The timer's
    INTID now comes from `/arm-io/gic` `timer-ppi`. The watchdog in
    `/arm-io/wdt` is petted from the timer interrupt and the idle loop.
-4. **With patch 0030.** The boot runs to the end:
+4. **With the timer and watchdog fixes.** The boot runs to the end:
    - PSCI 1.1 `CPU_ON` starts CPUs 1–7, the two A76 cores included.
    - The ext4 ramdisk mounts as root, and `/sbin/launchd` runs.
    - `/dev/dri/renderD128` does not exist (error 2), so the init waits and then
