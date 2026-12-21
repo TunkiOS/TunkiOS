@@ -1,0 +1,14 @@
+# swift-cairo: Cairo, over cairo.
+{ mkSwiftCMakePackage, fetchFromGitHub, swift-fontconfig, swift-freetype }:
+
+mkSwiftCMakePackage {
+  pname = "swift-cairo";
+  version = "unstable-216c1d9af6";
+  src = fetchFromGitHub {
+    owner = "PureSwift";
+    repo = "Cairo";
+    rev = "216c1d9af645349a07debce3284b2a6ccf947f23";
+    hash = "sha256-Y9U8KBCPmGJBGw0GTpFbfrEO7I294wPW/Tb0dEPSGp8=";
+  };
+  swiftDependencies = [ swift-fontconfig swift-freetype ];
+}
