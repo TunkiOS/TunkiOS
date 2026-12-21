@@ -68,6 +68,14 @@ PLUGINS = {
 # Packages only macros use: their modules are built for the build machine alone.
 HOST_ONLY_PACKAGES = {"swift-syntax"}
 
+# Library modules only the build machine's tools use, with why: they are not
+# built for Darwin unless a module built for Darwin depends on them.
+HOST_ONLY_MODULES = {
+    # The JSON tables GenerateBluetooth reads; Bluetooth's modules have the
+    # generated definitions, and use it only with the Metadata trait.
+    "bluetooth": {"BluetoothMetadata"},
+}
+
 DARWIN = "macos"
 
 ap = argparse.ArgumentParser()
@@ -267,7 +275,8 @@ for identity, m in packages.items():
     for p in m["products"]:
         if "library" in p["type"]:
             for t in p["targets"]:
-                need((identity, t), "target")
+                if t not in HOST_ONLY_MODULES.get(identity, ()):
+                    need((identity, t), "target")
 
 
 def setting_values(target, tool, kind, identity):
