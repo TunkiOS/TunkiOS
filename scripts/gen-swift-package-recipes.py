@@ -25,6 +25,7 @@ import subprocess
 SKIPPED_PACKAGES = {
     "sdl",         # SDL3 is not part of the image
     "frameworks",  # TunkiOS/frameworks has recipes of its own
+    "swift-sqlcipher",  # SQLite's own copy for other systems: Darwin's SQLite uses libsqlite3
 }
 
 # Modules that do not build for Darwin, with why. A module that depends on one
