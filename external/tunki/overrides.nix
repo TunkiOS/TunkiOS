@@ -13,8 +13,9 @@ let
 in
 {
   # swiftui = self.callPackage ./package/swiftui.nix { src = frameworks + "/SwiftUI"; };
-  # The Swift packages the frameworks and apps import, one recipe each.
-  swiftPackages = self.callPackage ./package/swift-packages { inherit pkgs; };
+  # The Swift packages the frameworks and apps import, one recipe each, built
+  # with each package's own CMake build.
+  swiftPackages = self.callPackage ./package/swift-cmake { inherit pkgs; };
   swift-packages = self.swiftPackages.all;
   # SpriteKit from the frameworks repository, over swift-sprite's recipe.
   spritekit = self.callPackage ./package/spritekit.nix {
