@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fetches the base tree at the revision the external/darwin submodule pins,
+# Fetches the base tree at the revision the darwin submodule pins,
 # and copies external/tunki, the frameworks tree and optional daemon sources into it.
 # Usage: scripts/prepare.sh <config> <build directory>
 set -eu
@@ -9,8 +9,8 @@ out=$2
 src=$out/base
 # The base tree is the submodule: its URL, and the revision the index records,
 # so that a staged bump is built before it is committed.
-BASE_URL=$(git -C "$here" config -f .gitmodules submodule.external/darwin.url)
-BASE_REV=$(git -C "$here" ls-files --stage external/darwin | cut -d' ' -f2)
+BASE_URL=$(git -C "$here" config -f .gitmodules submodule.darwin.url)
+BASE_REV=$(git -C "$here" ls-files --stage darwin | cut -d' ' -f2)
 mkdir -p "$out"
 if [ ! -d "$src/.git" ]; then
     git clone --recurse-submodules "$BASE_URL" "$src"
@@ -18,8 +18,8 @@ fi
 git -C "$src" remote set-url origin "$BASE_URL"
 git -C "$src" fetch --quiet origin
 # a checked-out submodule may hold commits not pushed yet
-if [ -e "$here/external/darwin/.git" ]; then
-    git -C "$src" fetch --quiet "$here/external/darwin" "$BASE_REV" || true
+if [ -e "$here/darwin/.git" ]; then
+    git -C "$src" fetch --quiet "$here/darwin" "$BASE_REV" || true
 fi
 git -C "$src" checkout --quiet --force "$BASE_REV"
 git -C "$src" clean -fdxq
