@@ -30,7 +30,6 @@ self: {
     swift-png = self.callPackage ./swift-png.nix { };
     swift-scene = self.callPackage ./swift-scene.nix { };
     swift-sprite = self.callPackage ./swift-sprite.nix { };
-    swift-sqlcipher = self.callPackage ./swift-sqlcipher.nix { };
     swift-subprocess = self.callPackage ./swift-subprocess.nix { };
     swift-syntax = self.callPackage ./swift-syntax.nix { };
     swift-system = self.callPackage ./swift-system.nix { };
