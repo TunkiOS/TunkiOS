@@ -2,3 +2,19 @@
 	path = darwin
 	url = https://github.com/TunkiOS/Darwin
 	branch = tunki
+[submodule "frameworks"]
+	path = frameworks
+	url = https://github.com/TunkiOS/frameworks
+	branch = main
+[submodule "platform"]
+	path = platform
+	url = https://github.com/TunkiOS/Platform
+	branch = main
+[submodule "daemons"]
+	path = daemons
+	url = https://github.com/TunkiOS/daemons
+	branch = main
+[submodule "drivers"]
+	path = drivers
+	url = https://github.com/TunkiOS/drivers
+	branch = main
