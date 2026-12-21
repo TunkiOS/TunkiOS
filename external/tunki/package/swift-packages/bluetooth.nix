@@ -27,7 +27,7 @@ mkSwiftPackage {
       {
         name = "BluetoothMetadata";
         kind = "swift";
-        platforms = [ "host" "target" ];
+        platforms = [ "host" ];
         resources = [
           {
             path = "Resources/CompanyIdentifier.json";

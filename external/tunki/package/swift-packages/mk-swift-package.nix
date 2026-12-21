@@ -94,7 +94,7 @@ stdenv.mkDerivation {
     python3 ${./build.py} --spec ${specFile} --src . --out $out --work $W/build \
       --jobs ''${NIX_BUILD_CORES:-2} \
       --swiftc ${swiftToolchain}/bin/swiftc --clang ${swiftToolchain}/bin/clang \
-      --host-clang $W/host-clang \
+      --host-clang $W/host-clang --ar ${swiftToolchain}/bin/llvm-ar \
       --target ${arch}-apple-macosx26.5 --sdk $W/MacOSX14.5.sdk \
       --swift-flag=-resource-dir --swift-flag=$RES \
       --swift-flag=-ld-path=${nativeLd}/bin/ld \

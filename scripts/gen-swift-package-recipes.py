@@ -25,6 +25,7 @@ import subprocess
 SKIPPED_PACKAGES = {
     "sdl",         # SDL3 is not part of the image
     "frameworks",  # TunkiOS/frameworks has recipes of its own
+    "swift-sqlcipher",  # SQLite's own copy for other systems: Darwin's SQLite uses libsqlite3
 }
 
 # Modules that do not build for Darwin, with why. A module that depends on one
@@ -67,6 +68,14 @@ PLUGINS = {
 
 # Packages only macros use: their modules are built for the build machine alone.
 HOST_ONLY_PACKAGES = {"swift-syntax"}
+
+# Library modules only the build machine's tools use, with why: they are not
+# built for Darwin unless a module built for Darwin depends on them.
+HOST_ONLY_MODULES = {
+    # The JSON tables GenerateBluetooth reads; Bluetooth's modules have the
+    # generated definitions, and use it only with the Metadata trait.
+    "bluetooth": {"BluetoothMetadata"},
+}
 
 DARWIN = "macos"
 
@@ -267,7 +276,8 @@ for identity, m in packages.items():
     for p in m["products"]:
         if "library" in p["type"]:
             for t in p["targets"]:
-                need((identity, t), "target")
+                if t not in HOST_ONLY_MODULES.get(identity, ()):
+                    need((identity, t), "target")
 
 
 def setting_values(target, tool, kind, identity):

@@ -22,6 +22,7 @@ import concurrent.futures
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,7 @@ parser.add_argument("--c-flag", action="append", default=[], help="added to ever
 parser.add_argument("--host-swift-flag", action="append", default=[], help="added to every build-machine Swift command")
 parser.add_argument("--host-c-flag", action="append", default=[])
 parser.add_argument("--host-clang", default=None)
+parser.add_argument("--ar", default="ar", help="archiver for the build machine's C libraries")
 parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
 args = parser.parse_args()
 
@@ -208,12 +210,38 @@ def install_c_headers(module, dest):
         open(mm, "w").write(generated_module_map(name, dest))
 
 
+def read_pc_file(name, what):
+    """A library's own flags from its .pc file, without those of the packages
+    it requires, for when pkg-config cannot find all of them."""
+    for directory in os.environ.get("PKG_CONFIG_PATH", "").split(os.pathsep):
+        path = os.path.join(directory, name + ".pc")
+        if directory and os.path.isfile(path):
+            break
+    else:
+        return []
+    variables, fields = {"pcfiledir": os.path.dirname(path)}, {}
+    expand = lambda text: re.sub(r"\$\{(\w+)\}", lambda m: variables.get(m.group(1), ""), text)
+    for line in open(path):
+        line = line.strip()
+        if re.match(r"^\w+=", line):
+            key, value = line.split("=", 1)
+            variables[key] = expand(value)
+        elif re.match(r"^[\w.]+:", line):
+            key, value = line.split(":", 1)
+            fields[key] = expand(value.strip())
+    return shlex.split(fields.get("Cflags" if what == "--cflags" else "Libs", ""))
+
+
 def pkg_config(module, what):
     names = module.get("pkgConfig")
-    if not names or not shutil.which("pkg-config"):
+    if not names:
         return []
-    result = subprocess.run(["pkg-config", what] + names.split(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-    return result.stdout.split() if result.returncode == 0 else []
+    if shutil.which("pkg-config"):
+        result = subprocess.run(["pkg-config", what] + names.split(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if result.returncode == 0:
+            return result.stdout.split()
+        log("pkg-config %s %s: %s" % (what, names, result.stderr.strip()))
+    return [flag for name in names.split() for flag in read_pc_file(name, what)]
 
 
 def c_import_flags(deps, paths, xcc):
@@ -396,7 +424,7 @@ def build_host(module):
         if module["kind"] == "c" and module.get("hasLibrary"):
             objects, _ = compile_c(module, deps, host_paths, host_clang, args.host_c_flag,
                                    os.path.join(work, "obj", "host", name), [])
-            run(["ar", "rcs", os.path.join(root, "lib", "lib%s.a" % name)] + objects)
+            run([args.ar, "rcs", os.path.join(root, "lib", "lib%s.a" % name)] + objects)
         return
     sources = module_sources(module, (".swift",))
     if module.get("resources"):
