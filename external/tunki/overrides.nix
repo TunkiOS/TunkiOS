@@ -16,6 +16,14 @@ in
   # The Swift packages the frameworks and apps import, one recipe each.
   swiftPackages = self.callPackage ./package/swift-packages { inherit pkgs; };
   swift-packages = self.swiftPackages.all;
+  # SpriteKit from the frameworks repository, over swift-sprite's recipe.
+  spritekit = self.callPackage ./package/spritekit.nix {
+    stdenv = pkgs.stdenvNoCC;
+    inherit frameworks;
+    swiftHostXML = pkgs.libxml2_13;
+    ldid = pkgs.ldid;
+    swiftSprite = self.swiftPackages.swift-sprite;
+  };
 } // lib.optionalAttrs (builtins.pathExists (daemons + "/bluetoothd")) {
   bluetooth = self.callPackage ./package/bluetoothd.nix {
     stdenv = pkgs.stdenvNoCC;
