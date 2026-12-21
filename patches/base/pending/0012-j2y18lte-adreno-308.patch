@@ -1,0 +1,177 @@
+Not in the applied series: scripts/prepare.sh applies only patches/base/*.patch, and this one
+needs the Samsung Galaxy J2 Pro 2018 board, which the pinned base does not have yet (it is in
+PureDarwin/PureDarwin#266, branch j2-board-port, unmerged). Move it next to the others once the
+pin includes that board. It applies on the pinned base with #266 merged, and on #266 alone.
+
+Adds the Adreno 308 to the J2 Pro's board tree (the global clock controller, the GPU's IOMMU
+and the GPU, and the IOMMU's secure page table carve-out), puts the a300 microcode in the root
+and PDDRMDri and PDDRMmsm in the board's kernel collection, and boots with pdmsm=1. Needs
+0009 and 0010.
+
+diff --git a/nix/image-contents.nix b/nix/image-contents.nix
+index 26976234..91828525 100644
+--- a/nix/image-contents.nix
++++ b/nix/image-contents.nix
+@@ -807,7 +807,11 @@ let
+       # the J2 Pro 2018: the sun50i collection with the msm eMMC and usb, and the boot framebuffer driver that the
+       # stick's collection leaves out (neuswc has no IOFramebuffer to draw on without it)
+       kcArm64J2y18lteBuild = boardKc "sun50i" kernelArm64Sun50iBuild {
+-        extraKexts = map (k: "${kextsArm64Build}/System/Library/Extensions/${k}.kext") [ "PDQcomUSB" "PDQcomSDHCI" ];
++        # and the drm layer with the adreno driver, for the Adreno 308
++        extraKexts = [
++          "${drmMsmArm64Build}/System/Library/Extensions/PDDRMDri.kext"
++          "${drmMsmArm64Build}/System/Library/Extensions/PDDRMmsm.kext"
++        ] ++ map (k: "${kextsArm64Build}/System/Library/Extensions/${k}.kext") [ "PDQcomUSB" "PDQcomSDHCI" ];
+         omitKexts = [ "PDTegraSDMMC" "PDTegraUSB" "PDPowerVR" "PDSun60iDisplay" "PDSun50iSD" "PDTegraXUSB"
+           "PDTegraDisplay" "PDQcomGeniI2C" "PDI2CHID" "PDEcamPCI" "RavynAHCIPort" "IONVMEFamily"
+           "AppleUSBEHCI" "AppleUSBOHCI" "RavynXHCIPort" "IOVirtIOFamily" "IOVirtIOGPU" "IOVirtIOBlock" "IOVirtIONet"
+diff --git a/nix/msm8917-j2y18lte.nix b/nix/msm8917-j2y18lte.nix
+index 78ab1f3b..73f564a1 100644
+--- a/nix/msm8917-j2y18lte.nix
++++ b/nix/msm8917-j2y18lte.nix
+@@ -9,6 +9,14 @@
+ let
+   src = ../src/Boards/msm8917-j2y18lte;
+ 
++  # the Adreno 308's microcode, the a300 files of linux-firmware (LICENSE.qcom), the same the UZ801 loads
++  a300 = name: hash: pkgs.fetchurl {
++    url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20241210/qcom/${name}";
++    inherit hash;
++  };
++  a300Pm4 = a300 "a300_pm4.fw" "sha256-94xX6HnpaiwM7uox29MPfx1FJvnIdugEgcZU8I2q7NM=";
++  a300Pfp = a300 "a300_pfp.fw" "sha256-tuZkANRtUtw0PTcLlDYtVkp2WZS9pH3AJpYd1Hqcp6k=";
++
+   # the board tree is this port's own (src/Boards/msm8917-j2y18lte/dt), compiled with dtc alone: no Linux tree is read
+   dtb = pkgs.runCommand "puredarwin-dtb-msm8917-j2y18lte" { nativeBuildInputs = [ pkgs.dtc ]; } ''
+     mkdir -p $out
+@@ -17,9 +25,9 @@ let
+ 
+   # the root is userdata, GPT entry 48 (disk0s48). pdemmcwritefrom opens PDQcomSDHCI's write fence at userdata's
+   # first block (8036352 in Samsung's PIT), so nothing below it, the bootloaders, modem and efs, can be written.
+-  # serial_video_mirror makes the video console the active one
++  # serial_video_mirror makes the video console the active one, pdmsm=1 lets PDDRMmsm attach to the Adreno 308
+   bootArgs = "-v debug=0x2000a keepsyms=1 serial=3 wfi=0 -nogzalloc_mode no_interrupt_masked_debug=1 "
+-    + "use_contiguous_hint=0 cpus=1 serial_video_mirror=1 rd=disk0s48 pdemmcwritefrom=8036352";
++    + "use_contiguous_hint=0 cpus=1 serial_video_mirror=1 rd=disk0s48 pdemmcwritefrom=8036352 pdmsm=1";
+ 
+   bootimg = let
+     initrd = pkgs.runCommand "puredarwin-j2y18lte-initrd.cpio" { nativeBuildInputs = [ pkgs.cpio ]; } ''
+@@ -60,11 +68,17 @@ let
+     "usr/bin/iconv"
+   ];
+ 
+-  # neuswc's settings, and what the msm mesa build needs where its install names say it is: libGL and the others
+-  # name themselves /usr/lib/lib*.dylib, libgallium links /lib/libdrm.2.dylib and /usr/lib/libLLVM.dylib and the wayland
+-  # libraries /lib/libwayland-*.dylib, while the packages put them in /usr/lib/pd-msm-mesa and /usr/lib
+-  config = pkgs.runCommand "puredarwin-j2y18lte-config-arm64" { meta.license = with lib.licenses; [ mpl20 bsd2 ]; } ''
++  # neuswc's settings, the GPU microcode, and what the msm mesa build needs where its install names say it is:
++  # libGL and the others name themselves /usr/lib/lib*.dylib, libgallium links /lib/libdrm.2.dylib and
++  # /usr/lib/libLLVM.dylib and the wayland libraries /lib/libwayland-*.dylib, while the packages put them in
++  # /usr/lib/pd-msm-mesa and /usr/lib
++  config = pkgs.runCommand "puredarwin-j2y18lte-config-arm64" {
++    meta.license = with lib.licenses; [ mpl20 bsd2 ];
++    passthru.unfreeLicense = lib.licenses.unfreeRedistributableFirmware;
++  } ''
+     install -Dm644 ${src}/config/neuswc.env $out/etc/neuswc.env
++    install -Dm644 ${a300Pm4} $out/Library/Firmware/qcom/a300_pm4.fw
++    install -Dm644 ${a300Pfp} $out/Library/Firmware/qcom/a300_pfp.fw
+     mkdir -p $out/usr/lib $out/lib
+     cp -L ${p.llvm-arm64}/usr/lib/libLLVM.dylib $out/usr/lib/libLLVM.dylib
+     cp -L ${p.libdrm-dri-arm64}/lib/libdrm.2.dylib $out/lib/libdrm.2.dylib
+diff --git a/src/Boards/msm8917-j2y18lte/README.md b/src/Boards/msm8917-j2y18lte/README.md
+index 5ebb3d3b..d6495442 100644
+--- a/src/Boards/msm8917-j2y18lte/README.md
++++ b/src/Boards/msm8917-j2y18lte/README.md
+@@ -36,4 +36,9 @@ Notes on what the port relies on:
+ * The RAM log is at 0xa9000000, the one place this phone's bootloader chain leaves alone across a warm reset. After a
+   reset, `fastboot oem debug readl` / `readq` from lk2nd read it.
+ 
+-Not done: touch, Wi-Fi, audio, a GPU (the Adreno 308 is not driven, everything is software), power off.
++* The Adreno 308 is PDDRMmsm's, attached with `pdmsm=1`: the GPU, its IOMMU and the global clock controller are in
++  the board tree, the a300 microcode is in `/Library/Firmware/qcom`, and the kernel collection carries PDDRMDri and
++  PDDRMmsm. neuswc still composites on the CPU (`ARGON_GFX=cpu`) until the GPU is seen working on the phone. The
++  IOMMU's secure page table is the `adreno-sec` carve-out at 0x9bf00000.
++
++Not done: touch, Wi-Fi, audio, GPU compositing in neuswc, power off.
+diff --git a/src/Boards/msm8917-j2y18lte/dt/j2y18lte-puredarwin.dts b/src/Boards/msm8917-j2y18lte/dt/j2y18lte-puredarwin.dts
+index b6103fb2..146f802a 100644
+--- a/src/Boards/msm8917-j2y18lte/dt/j2y18lte-puredarwin.dts
++++ b/src/Boards/msm8917-j2y18lte/dt/j2y18lte-puredarwin.dts
+@@ -2,8 +2,9 @@
+ // Copyright (c) 2026 The PureDarwin Project, SPDX-License-Identifier: MPL-2.0 OR BSD-2-Clause
+ //
+ // Written for this port, and kept to what PureDarwin reads: xnu-loader builds the cpu, psci, memory, GIC, timer and
+-// watchdog nodes from the cpus, psci, memory and interrupt controller below, PDQcomSDHCI binds the eMMC node, and
+-// neuswc draws on the framebuffer. No Linux device tree is read or included, so it compiles with dtc alone.
++// watchdog nodes from the cpus, psci, memory and interrupt controller below, PDQcomSDHCI binds the eMMC node,
++// PDDRMmsm the GPU, its IOMMU and the clock controller, and neuswc draws on the framebuffer. No Linux device tree
++// is read or included, so it compiles with dtc alone.
+ //
+ // The numbers are the MSM8917's register map and interrupt wiring and this phone's memory layout. The eMMC
+ // registers, the GIC and the CPU MPIDRs are the same on every MSM8917 board, and the carve-outs below are what lk2nd
+@@ -75,6 +76,13 @@
+ 			reg = <0x0 0x92100000 0x0 0x180000>;
+ 			no-map;
+ 		};
++
++		// the page table PDDRMmsm hands the TrustZone for the GPU's IOMMU, at the address the driver
++		// uses unless the pdadrenosec boot-arg names another
++		adreno-sec@9bf00000 {
++			reg = <0x0 0x9bf00000 0x0 0x20000>;
++			no-map;
++		};
+ 	};
+ 
+ 	// four Cortex-A53 in one cluster, whose affinity-1 byte is 1
+@@ -155,5 +163,51 @@
+ 			bus-width = <8>;
+ 			non-removable;
+ 		};
++
++		// the global clock controller: PDDRMmsm's msm8917 provider runs the GPU's and its IOMMU's clocks and
++		// the oxili GX power domain from here. Cell values are the MSM8917 GCC binding's clock and domain ids
++		gcc: clock-controller@1800000 {
++			compatible = "qcom,gcc-msm8917";
++			reg = <0x1800000 0x80000>;
++			#clock-cells = <1>;
++			#reset-cells = <1>;
++			#power-domain-cells = <1>;
++		};
++
++		// the GPU's IOMMU, a Qualcomm IOMMU v1 with one context bank. Its secure side is set up through the
++		// TrustZone with the GPU's secure id, 18
++		gpu_iommu: iommu@1f08000 {
++			compatible = "qcom,msm8917-iommu", "qcom,msm-iommu-v1";
++			ranges = <0 0x1f08000 0x10000>;
++			#address-cells = <1>;
++			#size-cells = <1>;
++			#iommu-cells = <1>;
++			// SMMU config and GFX TCU
++			clocks = <&gcc 126>, <&gcc 99>;
++			clock-names = "iface", "bus";
++			qcom,iommu-secure-id = <18>;
++
++			iommu-ctx@0 {
++				compatible = "qcom,msm-iommu-v2-ns";
++				reg = <0 0x1000>;
++				interrupts = <0 240 4>;
++			};
++		};
++
++		// the Adreno 308. The first compatible spells its chip id, 0x03000620, which PDDRMmsm reports to
++		// Mesa; "qcom,adreno" is what the kext's personality matches. PDDRMmsm attaches with pdmsm=1
++		gpu@1c00000 {
++			compatible = "qcom,adreno-306.32", "qcom,adreno";
++			reg = <0x1c00000 0x20000>;
++			reg-names = "kgsl_3d0_reg_memory";
++			interrupts = <0 33 4>;
++			interrupt-names = "kgsl_3d0_irq";
++			// oxili GFX3D and AHB, BIMC GFX and GPU, and the GFX3D root the driver sets the rate on
++			clocks = <&gcc 116>, <&gcc 115>, <&gcc 31>, <&gcc 32>, <&gcc 138>;
++			clock-names = "core", "iface", "mem_iface", "alt_mem_iface", "gfx3d";
++			// oxili GX
++			power-domains = <&gcc 3>;
++			iommus = <&gpu_iommu 0>;
++		};
+ 	};
+ };
