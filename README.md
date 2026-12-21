@@ -11,8 +11,10 @@ given the packages in `external/tunki/`.
 
 ## Layout
 
-- `configs/` one file per target: pinned revisions and the image to build.
+- `configs/` one file per target: the image to build and what goes in it.
 - `darwin/` the base tree, on its `tunki` branch.
+- `frameworks/`, `daemons/`, `platform/`, `drivers/` the other TunkiOS
+  repositories, at the revisions the images build.
 - `patches/base/pending/` base changes held until what they need is in the base.
 - `external/tunki/` packages that replace the base's, listed in `overrides.nix`.
 - `scripts/` fetch and build steps the Makefile calls.
@@ -27,7 +29,7 @@ make vm         # boot it in QEMU
 ```
 
 The Bluetooth validation image builds the Swift `bluetoothd` package from a
-pinned revision and stages the daemon, utility, launch service, Darwin PAL
+revision the daemons submodule pins and stages the daemon, utility, launch service, Darwin PAL
 Bluetooth provider and CoreBluetooth frameworks with matching interface
 versions. All dependency sources are fetched before the isolated image build.
 It can be built with:
