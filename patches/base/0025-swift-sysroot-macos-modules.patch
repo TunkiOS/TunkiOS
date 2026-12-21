@@ -1,0 +1,128 @@
+diff --git a/nix/pd/packages.nix b/nix/pd/packages.nix
+index 0bedd127..0fbd155d 100644
+--- a/nix/pd/packages.nix
++++ b/nix/pd/packages.nix
+@@ -1629,6 +1629,8 @@ in
+     dispatchModulemap = ../../src/Libraries/libSystem/libdispatch/dispatch/darwin/module.modulemap;
+     cfModulemap = ../../src/Frameworks/CoreFoundation/Base.subproj/module.modulemap;
+     appleSdk = pkgs.appleSdk;
++    sqlite = self.sqlite;
++    libsqlite3Dylib = self.libsqlite3Dylib;
+   };
+   # the tz database CoreFoundation reads time zones from
+   tzdata = pkgs.runCommand "puredarwin-tzdata" { meta.license = pkgs.tzdata.meta.license; } ''
+diff --git a/nix/pkgs/apple/swift-sysroot.nix b/nix/pkgs/apple/swift-sysroot.nix
+index fa4f6762..cbfbc2b8 100644
+--- a/nix/pkgs/apple/swift-sysroot.nix
++++ b/nix/pkgs/apple/swift-sysroot.nix
+@@ -22,6 +22,9 @@
+ , cfModulemap
+   # its Combine.framework, which the Dispatch module imports
+ , swiftRuntime
++  # sqlite3.h and /usr/lib/libsqlite3.dylib, for the SQLite3 module macOS's SDK has
++, sqlite ? null
++, libsqlite3Dylib ? null
+ }:
+ 
+ let
+@@ -92,6 +95,12 @@ stdenv.mkDerivation {
+     head -n -1 $R/usr/include/module.modulemap > $TMPDIR/darwin.map
+     printf '  module os { module lock { header "os/lock.h" export * } }\n}\nmodule MachO [system] [extern_c] { module dyld { header "mach-o/dyld.h" export * } }\n' >> $TMPDIR/darwin.map
+     cp $TMPDIR/darwin.map $R/usr/include/module.modulemap
++    ${lib.optionalString (sqlite != null && libsqlite3Dylib != null) ''
++      # SQLite3, as macOS's SDK names it: the system's libsqlite3 and its header
++      cp ${lib.getDev sqlite}/include/sqlite3.h ${lib.getDev sqlite}/include/sqlite3ext.h $R/usr/include/
++      cp -L ${libsqlite3Dylib}/usr/lib/libsqlite3.dylib $R/usr/lib/
++      printf 'module SQLite3 [system] {\n  header "sqlite3.h"\n  link "sqlite3"\n  export *\n  explicit module Ext {\n    header "sqlite3ext.h"\n    export *\n  }\n}\n' >> $R/usr/include/module.modulemap
++    ''}
+ 
+     # Foundation lives in its framework only: a second copy of the headers under usr/include/Foundation is claimed by
+     # whichever module includes it first, and the Foundation apinotes (the bridging) then never apply
+diff --git a/src/Libraries/SwiftOverlays/gen-darwin-modulemap.sh b/src/Libraries/SwiftOverlays/gen-darwin-modulemap.sh
+index 94ddce1c..141d3aee 100644
+--- a/src/Libraries/SwiftOverlays/gen-darwin-modulemap.sh
++++ b/src/Libraries/SwiftOverlays/gen-darwin-modulemap.sh
+@@ -1,7 +1,8 @@
+ #!/bin/sh
+ # Copyright (c) 2026 The PureDarwin Project, SPDX-License-Identifier: MPL-2.0 OR BSD-2-Clause
+ # gen-darwin-modulemap.sh SYSROOT CC TARGET: writes SYSROOT/usr/include/module.modulemap,
+-# a Darwin clang module with one submodule per self-contained libc/POSIX/Mach header
++# a Darwin clang module with one submodule per self-contained libc/POSIX/Mach header, grouped the way macOS's
++# Darwin module groups them, so that code importing Darwin.C, Darwin.POSIX, Darwin.Mach or Darwin.sys finds them
+ set -e
+ R=$1
+ CC=$2
+@@ -24,16 +25,66 @@ done
+ 
+ # compiler builtin headers, pairwise-conflicting headers and kernel-only net headers stay out
+ drop='^(stdarg|stdbool|stddef|stdatomic|iso646|float|stdalign|tgmath|stdnoreturn|unwind|varargs|nlist|ranlib|sys/disklabel|sys/disktab|disktab|net/if_var_status|mach-o/dyld_process_info|net/multi_layer_pkt_log|net/if_var|net/kpi_interface|net/if_var_private)\.h$'
++# the ISO C headers and the C library's own, the POSIX headers, and the POSIX ones under sys/, as macOS groups them
++c_set=' assert complex ctype errno fenv float inttypes iso646 limits locale math setjmp signal stdarg stdbool stddef stdint stdio stdlib string tgmath time uchar wchar wctype copyfile err readpassphrase removefile ucontext util xattr_flags '
++posix_set=' aio cpio dirent dlfcn fcntl fmtmsg fnmatch ftw glob grp iconv ifaddrs langinfo libgen monetary ndbm netdb nl_types poll pthread pwd regex sched search semaphore spawn strings syslog tar termios ulimit unistd utime utmpx wordexp '
++posix_sys_set=' ipc mman msg resource select sem shm socket stat statvfs time times types uio un utsname wait '
++
++# group: the submodule path a header belongs under, empty for Darwin itself
++group() {
++  b=$(basename "$1" .h)
++  case $1 in
++    mach/machine/*) echo Mach.machine ;;
++    mach/*) echo Mach ;;
++    sys/_types/*) echo sys._types ;;
++    sys/*) case $posix_sys_set in *" $b "*) echo POSIX.sys ;; *) echo sys ;; esac ;;
++    _types/*) echo _types ;;
++    i386/*) echo i386 ;;
++    machine/*) echo machine ;;
++    arpa/*) echo POSIX.arpa ;;
++    netinet6/*) echo netinet6 ;;
++    netinet/*) echo netinet ;;
++    net/*) echo net ;;
++    mach-o/*) echo mach_o ;;
++    malloc/*) echo malloc ;;
++    libkern/i386/*) echo libkern.i386 ;;
++    libkern/*) echo libkern ;;
++    */*) echo "$(dirname "$1" | sed 's/[^A-Za-z0-9.]/_/g; s|/|.|g')" ;;
++    *) case $c_set in *" $b "*) echo C ;; *) case $posix_set in *" $b "*) echo POSIX ;; *) echo "" ;; esac ;; esac ;;
++  esac
++}
++
++entries=$(for h in $ok; do
++  echo "$h" | grep -qE "$drop" && continue
++  g=$(group "$h")
++  echo "${g:-.} $(basename "$h" .h | sed 's/[^A-Za-z0-9]/_/g') $h"
++done | awk '
++  # a header named as a group (mach/machine.h beside mach/machine/) is the header of that group module itself, "-"
++  { g[NR] = $1; l[NR] = $2; h[NR] = $3; groups[$1] = 1 }
++  END { for (i = 1; i <= NR; i++) {
++    full = (g[i] == ".") ? l[i] : g[i] "." l[i]
++    if (full in groups) print full, "-", h[i]; else print g[i], l[i], h[i]
++  } }' | sort -t' ' -k1,1 -k2,2)
++
+ {
+   echo "// generated by gen-darwin-modulemap.sh"
+   echo "module Darwin [system] [extern_c] {"
+-  for h in $ok; do
+-    echo "$h" | grep -qE "$drop" && continue
+-    n=$(echo "$h" | sed 's/\.h$//; s/[^A-Za-z0-9]/_/g')
+-    req=
+-    case $h in *i386/*) req="requires x86 " ;; esac
+-    echo "  module $n { ${req}header \"$h\" export * }"
+-  done
++  # one nested module per group: the entries are sorted by group, so each opens and closes once
++  echo "$entries" | awk '
++    function pad(n,  s) { s = ""; while (n-- > 0) s = s "  "; return s }
++    function close_to(n) { while (depth > n) { printf "%s}\n", pad(depth); depth-- } }
++    {
++      g = $1; leaf = $2; h = $3
++      n = (g == ".") ? 0 : split(g, parts, ".")
++      same = 0
++      while (same < n && same < depth && open[same + 1] == parts[same + 1]) same++
++      close_to(same)
++      while (depth < n) { depth++; open[depth] = parts[depth]; printf "%smodule %s {\n%sexport *\n", pad(depth), parts[depth], pad(depth + 1) }
++      req = (h ~ /i386\//) ? "requires x86 " : ""
++      if (leaf == "-") printf "%s%sheader \"%s\"\n", pad(depth + 1), req, h
++      else printf "%smodule %s { %sheader \"%s\" export * }\n", pad(depth + 1), leaf, req, h
++    }
++    END { close_to(0) }'
+   echo "  export *"
+   echo "}"
+ } > module.modulemap
