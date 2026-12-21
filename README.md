@@ -5,14 +5,14 @@ clean-room reimplementation.
 
 TunkiOS takes its kernel, boot and hardware support from a base tree and
 swaps in the frameworks from [TunkiOS/frameworks](https://github.com/TunkiOS/frameworks).
-The base is the `external/darwin` submodule, whose `tunki` branch holds the
+The base is the `darwin` submodule, whose `tunki` branch holds the
 changes TunkiOS makes to it. It is fetched at the revision the submodule pins and
 given the packages in `external/tunki/`.
 
 ## Layout
 
 - `configs/` one file per target: pinned revisions and the image to build.
-- `external/darwin/` the base tree, on its `tunki` branch.
+- `darwin/` the base tree, on its `tunki` branch.
 - `patches/base/pending/` base changes held until what they need is in the base.
 - `external/tunki/` packages that replace the base's, listed in `overrides.nix`.
 - `scripts/` fetch and build steps the Makefile calls.
