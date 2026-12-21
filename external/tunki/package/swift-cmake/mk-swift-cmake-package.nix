@@ -30,6 +30,11 @@
 , swiftSupplemental
 , swiftFoundation
 , swiftFoundationOverlay
+  # the system's System module (/usr/lib/swift/libswiftSystem.dylib) and
+  # CryptoKit.framework, which the packages build over where macOS has them:
+  # Crypto re-exports CryptoKit, and swift-subprocess imports System
+, swiftSystem
+, cryptokit
 , swiftSysroot
 , targetTriple ? "x86_64-apple-darwin20.4"
   # PureDarwin C libraries, all of them on PKG_CONFIG_PATH, so one's .pc
@@ -143,7 +148,7 @@ stdenv.mkDerivation {
 
     # The SDK, and the runtime and Foundation as the resource directory.
     ln -s ${swiftSysroot} $work/MacOSX14.5.sdk
-    for package in ${swiftRuntime.dev} ${swiftRuntime} ${swiftSupplemental.dev} ${swiftSupplemental} ${swiftFoundation.dev} ${swiftFoundation} ${swiftFoundationOverlay.dev} ${swiftFoundationOverlay}; do
+    for package in ${swiftRuntime.dev} ${swiftRuntime} ${swiftSupplemental.dev} ${swiftSupplemental} ${swiftFoundation.dev} ${swiftFoundation} ${swiftFoundationOverlay.dev} ${swiftFoundationOverlay} ${swiftSystem.dev} ${swiftSystem}; do
       cp -rT --no-preserve=mode $package/usr/lib/swift $work/stage
     done
     resource=$work/resource
@@ -186,7 +191,7 @@ stdenv.mkDerivation {
 
     swift_flags="-resource-dir $resource -ld-path=${nativeLd}/bin/ld"
     swift_flags="$swift_flags -I $work/stage -I $work/stage/_FoundationCShims -L $work/stage"
-    swift_flags="$swift_flags -F ${swiftFoundationOverlay}/System/Library/Frameworks"
+    swift_flags="$swift_flags -F ${swiftFoundationOverlay}/System/Library/Frameworks -F ${cryptokit}/System/Library/Frameworks"
     swift_flags="$swift_flags -I $work/deps/macosx/${arch} -I $work/deps -L $work/deps/macosx"
     swift_flags="$swift_flags -Xcc -U__OPTIMIZE__ -Xlinker -rpath -Xlinker /usr/lib/swift"
     swift_flags="$swift_flags$c_includes ${lib.escapeShellArgs swiftFlags}"
