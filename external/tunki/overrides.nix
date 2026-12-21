@@ -13,6 +13,9 @@ let
 in
 {
   # swiftui = self.callPackage ./package/swiftui.nix { src = frameworks + "/SwiftUI"; };
+  # The Swift packages the frameworks and apps import, one recipe each.
+  swiftPackages = self.callPackage ./package/swift-packages { inherit pkgs; };
+  swift-packages = self.swiftPackages.all;
 } // lib.optionalAttrs (builtins.pathExists (daemons + "/bluetoothd")) {
   bluetooth = self.callPackage ./package/bluetoothd.nix {
     stdenv = pkgs.stdenvNoCC;
