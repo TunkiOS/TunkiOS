@@ -1,4 +1,4 @@
-[submodule "external/darwin"]
-	path = external/darwin
+[submodule "darwin"]
+	path = darwin
 	url = https://github.com/TunkiOS/Darwin
 	branch = tunki
