@@ -88,3 +88,23 @@ jobs:
           name: tunkios-${{ matrix.target }}
           path: output/${{ matrix.target }}/result/
           if-no-files-found: error
+
+  # Boot the amd64 UEFI image in QEMU on the self-hosted runner, and keep its
+  # serial console. It runs once the images are done, even if the Bluetooth
+  # one failed, and takes the amd64 image from the Nix store image-linux filled.
+  boot-amd64:
+    needs: image-linux
+    if: ${{ !cancelled() }}
+    runs-on: [self-hosted, linux, x64, optiplex]
+    steps:
+      - run: echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - run: scripts/prepare.sh configs/amd64-uefi.conf output/amd64-uefi
+      - run: scripts/build.sh configs/amd64-uefi.conf output/amd64-uefi --max-jobs 2 --print-build-logs
+      - run: scripts/boot-check.sh configs/amd64-uefi.conf output/amd64-uefi 900
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-amd64-uefi
+          path: output/amd64-uefi/serial.log
+          if-no-files-found: ignore
