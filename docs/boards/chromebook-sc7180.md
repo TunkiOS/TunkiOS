@@ -7,7 +7,8 @@ the first slot reads it back after the board resets.
 
 Status: the kernel boots to its console and runs the whole way. It brings up all
 8 CPUs, mounts the ramdisk, runs its init and reboots cleanly. The msm GPU driver
-does not attach yet. The bring-up log below says what each run showed.
+attaches, starts the Adreno 618 and passes its self-test. The bring-up log below
+says what each run showed.
 
 ## Building and booting
 
@@ -63,7 +64,8 @@ turn the board off. Slot B has used its try, so the next boot is slot A.
    - the ring at the ramoops address;
    - the watchdog armed for 0xfffff ticks, about 32 s;
    - an embedded cpio containing:
-     - `EFI/BOOT/kernel`: the SC7180 debug kernel collection;
+     - `EFI/BOOT/kernel`: the SC7180 debug kernel collection, with the msm GPU
+       driver in it and other boards' drivers left out;
      - `EFI/BOOT/boot-args.txt`;
      - `ramdisk.img.gz`: an 8 MiB ext4 image.
 3. The loader turns the firmware's device tree into the kernel's, as follows:
@@ -71,6 +73,10 @@ turn the board off. Slot B has used its try, so the next boot is slot A.
    - It describes the ring as `uart0` with compatible `pd,ramlog`.
    - It describes the watchdog as `/arm-io/wdt` with compatible `qcom,kpss-wdt`.
    - It puts the virtual timer's INTID on `/arm-io/gic` as `timer-ppi`.
+   - It imports the board's own nodes, the GPU included, from the firmware's
+     tree. The build rewrites the GPU's interrupt in the device trees to start
+     with its GIC INTID, 332, because the kernel reads the first cell of an
+     interrupt specifier as the INTID.
 4. The ramdisk's `/sbin/launchd` is a static bring-up init. It:
    - opens `/dev/dri/renderD128`, which starts the GPU;
    - prints the msm parameters;
@@ -111,7 +117,10 @@ records, and the system in slot A rewrites only their headers when it boots.
   - the kernel's checkpoints;
   - after the checkpoints, the kernel's own `pd,ramlog` console.
 - **Reading it back:** the reader takes the bitwise majority of the 8 copies,
-  because slot A's boot rewrites a few bytes of copies 0 and 4. The reader first
+  because slot A's boot rewrites a few bytes of copies 0 and 4. When two CPUs
+  print at once, a copy can miss a byte, and the copies' heads drift apart by a
+  byte or two. The reader then votes only over the largest group of copies that
+  agree on the head. The reader first
   unbinds the ramoops driver. On this board, `read()` of `/dev/mem` fails over
   the region with EFAULT, but `mmap()` works.
 - **Lost area:** the loader's progress marks after the rings, at 0x80000 into
@@ -174,13 +183,37 @@ A healthy start reads `K1234Mmabcdefghijk`, followed by `printf initialized`.
      the board returns to slot A.
 
    Output from several CPUs interleaves in the ring once they are all running.
+5. **With the GPU driver in the kernel collection.** Run 4 printed nothing from
+   the msm driver, because the SC7180 collection did not include it. With it
+   included and the GPU's interrupt rewritten:
+   - The driver attaches to `gpu@5000000` and sets up the GPU's SMMU.
+   - Opening the render node loads both firmware files, powers the GMU, starts
+     HFI and starts the command processor.
+   - The self-test buffer runs: fence 1 signals through the GPU's interrupt, and
+     the GPU writes the marker `0xc0ffee01`.
+   - Every `GET_PARAM` from the init fails with EINVAL, because the init asked
+     for pipe 0.
+6. **With the init asking for the 3D pipe** (`MSM_PIPE_3D0`, 0x10), the
+   parameters read back as:
+
+   | Parameter | Value |
+   | --- | --- |
+   | GPU ID | 618 |
+   | Chip ID | 0x06010800 |
+   | GMEM size | 512 KiB |
+   | GMEM base | 0x100000 |
+   | Maximum frequency | 825 MHz |
+   | VA start | 0x100000000 |
+   | Timestamp | EINVAL: the driver does not answer it yet |
 
 ## Open items
 
-- The msm GPU driver does not attach, and no render node appears. The `/arm-io`
-  window covers 0x17000000 plus 16 MiB, and the GPU's registers at 0x05000000
-  are outside it. The window needs widening, or the GPU needs its own node,
-  before the driver and its self-test can run.
+- The msm driver has no answer for `MSM_PARAM_TIMESTAMP`, which timer queries
+  need.
+- The debug kernel logs a backtrace for each of the msm driver's physical
+  memory descriptors over managed pages. The boot is not affected.
+- There is no display: the panel is not driven, so `pdmsmtest=2`'s
+  framebuffer box cannot be seen.
 - The NVRAM sync at reboot fails harmlessly. The board has no NVRAM controller
   for the kernel.
 - The Acer Chromebook 513 (lazor) has the same SoC but has not been tried. It
