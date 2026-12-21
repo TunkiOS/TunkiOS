@@ -29,11 +29,24 @@ def main():
     m.close()
     os.close(fd)
     copies = [raw[i * COPY:(i + 1) * COPY] for i in range(COPIES)]
+    # two CPUs that print at once each advance every copy's head, and a copy can miss one of their
+    # bytes, so the copies' heads drift apart and a byte-by-byte vote mixes shifted text. Then the
+    # copies whose header is intact and whose head is the most common are voted on, alone
+    heads = {}
+    for c in copies:
+        m_, h_, s_, _ = struct.unpack_from('<4I', c)
+        if m_ == MAGIC and s_ == COPY - 16:
+            heads.setdefault(h_, []).append(c)
+    if len(heads) > 1:
+        best = max(heads.values(), key=len)
+        print('copies disagree on the head (%s), using the %u that agree' %
+              (', '.join(str(h) for h in sorted(heads)), len(best)), file=sys.stderr)
+        copies = best
     out = bytearray(COPY)
     for b in range(COPY):
         v = 0
         for bit in range(8):
-            if sum((c[b] >> bit) & 1 for c in copies) > COPIES // 2:
+            if 2 * sum((c[b] >> bit) & 1 for c in copies) > len(copies):
                 v |= 1 << bit
         out[b] = v
     magic, head, size, boots = struct.unpack_from('<4I', out)
