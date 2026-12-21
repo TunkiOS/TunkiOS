@@ -4,7 +4,7 @@
 # recipes of the packages it imports by name.
 { lib, pkgs, newScope
 , cairoNox, fontconfig, freetype2, harfbuzzNox, libpng, zlib, sqlite, ffmpeg
-, pixman, expat, libdrmAmdgpu
+, pixman, expat, libdrmAmdgpu, glib, pcre2, libffi
 }:
 
 lib.makeScope newScope (self: {
@@ -18,10 +18,10 @@ lib.makeScope newScope (self: {
     swiftHostClang = pkgs.llvmPackages.clang;
     swiftHostLibc = pkgs.glibc;
     # The C libraries the packages' modules wrap, and those their pkg-config
-    # files require.
+    # files require: glib, pcre2 and libffi for harfbuzz.pc's glib-2.0.
     cLibraries = [
       cairoNox fontconfig freetype2 harfbuzzNox libpng zlib sqlite ffmpeg
-      pixman expat libdrmAmdgpu
+      pixman expat libdrmAmdgpu glib pcre2 libffi
     ];
   } // args);
   # Every package's libraries in one tree, as CI builds them.

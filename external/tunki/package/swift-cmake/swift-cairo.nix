@@ -11,4 +11,6 @@ mkSwiftCMakePackage {
     hash = "sha256-Y9U8KBCPmGJBGw0GTpFbfrEO7I294wPW/Tb0dEPSGp8=";
   };
   swiftDependencies = [ swift-fontconfig swift-freetype ];
+  # cairo-ft.h includes <ft2build.h>
+  cIncludeDirs = [ "freetype2" ];
 }

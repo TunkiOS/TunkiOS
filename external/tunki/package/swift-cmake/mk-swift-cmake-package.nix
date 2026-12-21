@@ -35,6 +35,8 @@
   # PureDarwin C libraries, all of them on PKG_CONFIG_PATH, so one's .pc
   # file finds those it requires
 , cLibraries
+  # install_name_tool, which CMake's Darwin platform requires to configure
+, nativeMesonToolsDir
   # from the package's recipe
 , pname
 , version
@@ -158,12 +160,18 @@ stdenv.mkDerivation {
     done
     mkdir -p $work/deps/macosx/${arch}
 
-    export PKG_CONFIG_PATH=
+    # The C libraries' .pc files, in one directory. Some give the guest's
+    # paths (ffmpeg's includedir=/usr/include), which are made the package's.
+    mkdir -p $work/pkgconfig
     for package in ${lib.concatStringsSep " " cOutputs}; do
       for directory in $package/usr/lib/pkgconfig $package/lib/pkgconfig $package/usr/share/pkgconfig $package/share/pkgconfig; do
-        if [ -d $directory ]; then PKG_CONFIG_PATH=$PKG_CONFIG_PATH''${PKG_CONFIG_PATH:+:}$directory; fi
+        for pc in $directory/*.pc; do
+          if [ ! -f $pc ] || [ -e $work/pkgconfig/''${pc##*/} ]; then continue; fi
+          sed -E "s#^(prefix|exec_prefix|libdir|sharedlibdir|includedir)=/usr#\1=$package/usr#" $pc > $work/pkgconfig/''${pc##*/}
+        done
       done
     done
+    export PKG_CONFIG_PATH=$work/pkgconfig
     c_includes=
     for name in ${lib.concatStringsSep " " cIncludeDirs}; do
       found=
@@ -195,6 +203,7 @@ stdenv.mkDerivation {
       -DCMAKE_ASM_COMPILER_TARGET=${target} -DCMAKE_Swift_COMPILER_TARGET=${target} \
       -DCMAKE_LIBTOOL=$work/libtool -DCMAKE_AR=${swiftToolchain}/bin/llvm-ar \
       -DCMAKE_RANLIB=${swiftToolchain}/bin/llvm-ranlib \
+      -DCMAKE_INSTALL_NAME_TOOL=${nativeMesonToolsDir}/bin/install_name_tool \
       -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
       -DCMAKE_Swift_FLAGS="$swift_flags" -DCMAKE_Swift_FLAGS_RELEASE= \
       -DCMAKE_C_FLAGS=-Wno-everything -DCMAKE_CXX_FLAGS=-Wno-everything \
