@@ -1,8 +1,0 @@
-diff --git a/nix/pkgs/apple/swift-supplemental.nix b/nix/pkgs/apple/swift-supplemental.nix
---- a/nix/pkgs/apple/swift-supplemental.nix
-+++ b/nix/pkgs/apple/swift-supplemental.nix
-@@ -94,3 +94,3 @@
-     O=$S/stdlib/public/Observation/Sources/Observation
--    $B Observation "$O/Locking.swift $O/Observable.swift $O/ObservationRegistrar.swift $O/ObservationTracking.swift $O/Observations.swift $O/ThreadLocal.swift ${overlaySrc}/Observation/PDObservationTLS.c" \
-+    $B Observation "$O/ContinuousObservation.swift $O/Locking.swift $O/Observable.swift $O/ObservationRegistrar.swift $O/ObservationTracking.swift $O/Observations.swift $O/ThreadLocal.swift ${overlaySrc}/Observation/PDObservationTLS.c" \
-       $COMMON $EXP -enable-experimental-feature Macros -enable-experimental-feature ExtensionMacros
