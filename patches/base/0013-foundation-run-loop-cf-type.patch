@@ -1,0 +1,21 @@
+diff --git a/src/Frameworks/Foundation/RunLoop.subproj/NSRunLoop.h b/src/Frameworks/Foundation/RunLoop.subproj/NSRunLoop.h
+index cf408be..a414b05 100644
+--- a/src/Frameworks/Foundation/RunLoop.subproj/NSRunLoop.h
++++ b/src/Frameworks/Foundation/RunLoop.subproj/NSRunLoop.h
+@@ -12,6 +12,7 @@
+ #import <Foundation/NSObject.h>
+ #import <Foundation/NSObjCRuntime.h>
+ #import <Foundation/NSDate.h>
++#include <CoreFoundation/CFRunLoop.h>
+ 
+ @class NSDate, NSString, NSTimer, NSMutableArray, NSMutableDictionary, NSInputSource, NSPort;
+ 
+@@ -38,7 +39,7 @@ FOUNDATION_EXPORT NSRunLoopMode const NSModalPanelRunLoopMode;
+ + (NSRunLoop *)mainRunLoop;
+ 
+ - (NSString *)currentMode;
+-- (struct __CFRunLoop *)getCFRunLoop;
++- (CFRunLoopRef)getCFRunLoop CF_RETURNS_NOT_RETAINED;
+ 
+ - (void)addInputSource:(NSInputSource *)source forMode:(NSRunLoopMode)mode;
+ - (void)addPort:(NSPort *)port forMode:(NSRunLoopMode)mode;
