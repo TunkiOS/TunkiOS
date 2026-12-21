@@ -5,9 +5,9 @@ in RAM, from its second ChromeOS kernel slot. The board has no serial port that
 can be reached without a debug cable, so the console goes to DRAM. The system in
 the first slot reads it back after the board resets.
 
-Status: the kernel boots to its console. It runs through VM setup, the scheduler,
-IOKit, kext loading, the interrupt controller and BSD, and stops in CPU start-up.
-The bring-up log below says what each run showed.
+Status: the kernel boots to its console and runs the whole way. It brings up all
+8 CPUs, mounts the ramdisk, runs its init and reboots cleanly. The msm GPU driver
+does not attach yet. The bring-up log below says what each run showed.
 
 ## Building and booting
 
@@ -165,14 +165,24 @@ A healthy start reads `K1234Mmabcdefghijk`, followed by `printf initialized`.
    Fixed by `0030-xnu-gicv3-timer-intid-and-qcom-watchdog.patch`. The timer's
    INTID now comes from `/arm-io/gic` `timer-ppi`. The watchdog in
    `/arm-io/wdt` is petted from the timer interrupt and the idle loop.
-4. **Pending:** a boot with patch 0030.
+4. **With patch 0030.** The boot runs to the end:
+   - PSCI 1.1 `CPU_ON` starts CPUs 1–7, the two A76 cores included.
+   - The ext4 ramdisk mounts as root, and `/sbin/launchd` runs.
+   - `/dev/dri/renderD128` does not exist (error 2), so the init waits and then
+     reboots.
+   - The reboot is clean: the kernel syncs, unmounts and logs `MACH Reboot`, and
+     the board returns to slot A.
+
+   Output from several CPUs interleaves in the ring once they are all running.
 
 ## Open items
 
-- Bringing up the secondary CPUs (PSCI `CPU_ON`) after the timer fix.
-- The `/arm-io` window covers 0x17000000 plus 16 MiB. The GPU's registers at
-  0x05000000 are outside it, so the msm driver needs a wider window before the
-  GPU self-test can run.
+- The msm GPU driver does not attach, and no render node appears. The `/arm-io`
+  window covers 0x17000000 plus 16 MiB, and the GPU's registers at 0x05000000
+  are outside it. The window needs widening, or the GPU needs its own node,
+  before the driver and its self-test can run.
+- The NVRAM sync at reboot fails harmlessly. The board has no NVRAM controller
+  for the kernel.
 - The Acer Chromebook 513 (lazor) has the same SoC but has not been tried. It
   would need its own device trees and its own ramoops address.
 - A release kernel. The ramdisk's init is a static executable, and the kernel
