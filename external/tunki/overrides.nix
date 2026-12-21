@@ -2,8 +2,8 @@
 # Each entry takes the finished package set, so it can use any other package.
 #
 # The Swift standard library and runtime are not overridden here: the base's
-# own recipe builds them from swift.org's sources, and patches/base/0003-0005
-# move it to Swift 6.4.4 and apply TunkiOS/frameworks' runtime patches
+# own recipe builds them from swift.org's sources, which the base's tunki
+# branch moves to Swift 6.4.4, applying TunkiOS/frameworks' runtime patches
 # (tunki/frameworks/Scripts/swift-runtime-*.patch).
 { lib, pkgs }:
 self:

@@ -1,8 +1,0 @@
-diff --git a/nix/pkgs/apple/swift-foundation.nix b/nix/pkgs/apple/swift-foundation.nix
---- a/nix/pkgs/apple/swift-foundation.nix
-+++ b/nix/pkgs/apple/swift-foundation.nix
-@@ -156,2 +156,4 @@
-     echo 'target_compile_options(FoundationEssentials PRIVATE "SHELL:-Xfrontend -module-abi-name -Xfrontend Foundation")' >> $W/sfsrc/Sources/FoundationEssentials/CMakeLists.txt
-+    # Use the portable allocation path when typed allocation APIs are unavailable.
-+    echo 'target_compile_options(FoundationEssentials PRIVATE -DNO_TYPED_MALLOC)' >> $W/sfsrc/Sources/FoundationEssentials/CMakeLists.txt
-     # and resilient, as Apple's is: the classes and protocols of apps built for macOS are called through dispatch thunks
