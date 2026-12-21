@@ -10,7 +10,7 @@
 ## Clean room
 - Clean-room reimplementation only: never copy Apple SDK, Xcode or other
   proprietary files, code or prose. Changes to the base tree are commits
-  on the `tunki` branch of the `external/darwin` submodule, then a bump of
+  on the `tunki` branch of the `darwin` submodule, then a bump of
   the submodule here.
 - Goal: ABI compatibility with Darwin macOS. C, ObjC and Swift frameworks
   are reimplemented in Swift, using `@objc` and `@c`.
