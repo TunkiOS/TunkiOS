@@ -28,6 +28,8 @@ export PUREDARWIN_VM_DISPLAY=none
 export PUREDARWIN_VM_STATE_DIR="$out/vm-state"
 export PUREDARWIN_VM_SSH_PORT=${PUREDARWIN_VM_SSH_PORT:-22222}
 rm -rf "$PUREDARWIN_VM_STATE_DIR"
+# Builds the runner and QEMU first, so the time limit counts the boot alone
+nix build "path:$src#$app" --no-link
 : > "$log"
 nix run "path:$src#$app" < /dev/null > "$log" 2>&1 &
 pid=$!
