@@ -45,6 +45,27 @@ jobs:
             scripts/build.sh configs/amd64-uefi-bluetoothd.conf output/amd64-uefi-bluetoothd \
               --max-jobs 2 --print-build-logs
 
+  # Compile the Swift packages the frameworks and apps import, each from its
+  # own recipe, the same way as the Bluetooth package.
+  swift-packages:
+    needs: prepare
+    runs-on: [self-hosted, linux, x64, optiplex]
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/prepare.sh configs/amd64-uefi.conf output/amd64-uefi
+      - name: Cross-compile Swift packages in Docker
+        run: |
+          docker run --rm --platform linux/amd64 \
+            --volume /nix:/nix \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            --workdir "$GITHUB_WORKSPACE" \
+            --env NIX_REMOTE=daemon \
+            --env 'NIX_CONFIG=experimental-features = nix-command flakes' \
+            --env TARGET=pd.x86_64.swift-packages \
+            --env PATH=/nix/var/nix/profiles/default/bin:/usr/bin:/bin \
+            ubuntu:24.04 \
+            scripts/build.sh configs/amd64-uefi.conf output/amd64-uefi \
+              --max-jobs 2 --keep-going --print-build-logs
   # The bootable amd64 UEFI image, built on the self-hosted Linux runner, which
   # has the disk space and memory a hosted runner lacks.
   image-linux:
