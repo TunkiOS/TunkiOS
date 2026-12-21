@@ -3,11 +3,11 @@
 
 mkSwiftCMakePackage {
   pname = "swift-bluetooth";
-  version = "unstable-29356ae136";
+  version = "unstable-b8f441ccc0";
   src = fetchFromGitHub {
     owner = "PureSwift";
     repo = "Bluetooth";
-    rev = "29356ae13675ab49e01c5b0e489cbf600a360526";
+    rev = "b8f441ccc04e5de2fd337f372fb7b73ffed5d469";
     hash = "sha256-O50SjWlurIyWTDci91uvDuHKuKI01ycvZDkpTF0Ejos=";
   };
   # Bluetooth's CMake build would run its generator through SwiftPM: build
