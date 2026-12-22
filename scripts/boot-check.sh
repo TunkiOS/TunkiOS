@@ -28,8 +28,6 @@ export PUREDARWIN_VM_DISPLAY=none
 export PUREDARWIN_VM_STATE_DIR="$out/vm-state"
 export PUREDARWIN_VM_SSH_PORT=${PUREDARWIN_VM_SSH_PORT:-22222}
 rm -rf "$PUREDARWIN_VM_STATE_DIR"
-# Builds the runner and QEMU first, so the time limit counts the boot alone
-nix build "path:$src#$app" --no-link
 : > "$log"
 nix run "path:$src#$app" < /dev/null > "$log" 2>&1 &
 pid=$!
@@ -40,6 +38,26 @@ stop() {
     kill -9 "$pid" 2>/dev/null || true
 }
 trap stop EXIT INT TERM
+
+# The runner is an app, which nix run builds first, QEMU included: the time limit
+# starts once QEMU runs, so that it counts the boot alone
+build_limit=${BOOT_BUILD_LIMIT:-3600}
+waited=0
+until pgrep -f '/bin/qemu-system' > /dev/null; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+        echo "boot-check: the runner exited before QEMU started" >&2
+        tail -n 60 "$log"
+        exit 1
+    fi
+    if [ "$waited" -ge "$build_limit" ]; then
+        echo "boot-check: QEMU did not start after ${build_limit}s" >&2
+        tail -n 60 "$log"
+        exit 1
+    fi
+    sleep 5
+    waited=$((waited + 5))
+done
+echo "boot-check: QEMU started after ${waited}s"
 
 status=1
 elapsed=0
