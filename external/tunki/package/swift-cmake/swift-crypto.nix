@@ -15,6 +15,12 @@ mkSwiftCMakePackage {
     hash = "sha256-lQl8eHt5hJyGo+jrwVBGFInLAcSTuPLsmNX9LcL4t8o=";
   };
   swiftDependencies = [ swift-asn1 ];
+  # BoringSSL's C++ throws nothing and needs no type information, as CryptoKit builds it, and the
+  # Swift linker does not add the C++ runtime it still uses
+  cmakeFlags = [
+    "-DCMAKE_CXX_FLAGS=-Wno-everything -fno-exceptions -fno-rtti"
+    "-DCMAKE_SHARED_LINKER_FLAGS=-lc++"
+  ];
   installFromBuildDir = true;
   cModuleDirs = [
     "CCryptoBoringSSL:Sources/CCryptoBoringSSL/include"
