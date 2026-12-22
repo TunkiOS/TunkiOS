@@ -9,7 +9,9 @@ out=$(cd "$2" && pwd)
 src=$out/base
 limit=${3:-900}
 # A config can set BOOT_MARKER, an extended regular expression.
-marker=${BOOT_MARKER:-login:}
+# By default, a login prompt, or the console banner an image that starts a shell on
+# the console prints before its prompt
+marker=${BOOT_MARKER:-'login:|Darwin/[^ ]+ \([^)]*\) \(console\)'}
 log=$out/serial.log
 
 image=
