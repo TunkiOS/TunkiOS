@@ -45,7 +45,8 @@ trap stop EXIT INT TERM
 # starts once QEMU runs, so that it counts the boot alone
 build_limit=${BOOT_BUILD_LIMIT:-3600}
 waited=0
-until pgrep -f '/bin/qemu-system' > /dev/null; do
+# by process name: the runner starts it by name, so its command line need not hold a path
+until pgrep 'qemu-system' > /dev/null; do
     if ! kill -0 "$pid" 2>/dev/null; then
         echo "boot-check: the runner exited before QEMU started" >&2
         tail -n 60 "$log"
