@@ -5,10 +5,10 @@ in RAM, from its second ChromeOS kernel slot. The board has no serial port that
 can be reached without a debug cable, so the console goes to DRAM. The system in
 the first slot reads it back after the board resets.
 
-Status: the kernel boots to its console and runs the whole way. It brings up all
-8 CPUs, mounts the ramdisk, runs its init and reboots cleanly. The msm GPU driver
-attaches, starts the Adreno 618 and passes its self-test. The bring-up log below
-says what each run showed.
+Status: the whole system boots, with its root filesystem on a USB stick. launchd
+and the base daemons start, and the Adreno 618 runs both GL ES 3.2 (freedreno)
+and Vulkan 1.3 (turnip) from userspace. The board then reboots cleanly back to
+the first slot. The bring-up log below says what each run showed.
 
 ## Building and booting
 
@@ -37,6 +37,65 @@ sudo scripts/chromebook-ramlog.py
 
 If the screen stays black for more than a few minutes, hold the power button to
 turn the board off. Slot B has used its try, so the next boot is slot A.
+
+## Full image
+
+The full image keeps the kernel partition on the eMMC's slot B, but its root
+filesystem is on a USB stick in the USB-C port. The kernel finds it by UUID, with
+`boot-uuid=` in place of the ramdisk.
+
+```sh
+scripts/prepare.sh configs/arm64-lenovo-duet-3-image.conf output/arm64-chromebook-sc7180
+scripts/build.sh configs/arm64-lenovo-duet-3-image.conf output/arm64-chromebook-sc7180
+```
+
+The result holds two files:
+
+- `puredarwin-arm64-sc7180-wormdingler.img`: a 4.5 GB disk image, with a 256 MiB
+  ESP the board does not use and a 4 GiB ext4 root with the UUID the kernel
+  partition names.
+- `puredarwin-sc7180-wormdingler-usb.kpart`: the kernel partition, with no
+  ramdisk, and with `pdduetcheck=1` among its boot arguments.
+
+From the system in slot A, as root, write the image to the stick, then the kernel
+partition to slot B. Check the stick's device name with `lsblk` first, because
+writing the image erases the stick.
+
+```sh
+dd if=puredarwin-arm64-sc7180-wormdingler.img of=/dev/sdX bs=4M conv=fsync
+dd if=puredarwin-sc7180-wormdingler-usb.kpart of=/dev/mmcblk1p2 bs=1M conv=fsync
+cgpt add -i 2 -P 15 -T 1 -S 0 /dev/mmcblk1
+reboot
+```
+
+Write the whole image, without `conv=sparse`. Blocks it skips keep whatever the
+stick held before, and the ext4 root needs them to be zero.
+
+With `pdduetcheck=1`, launchd runs `/usr/local/libexec/duetcheck.sh`. It prints
+`sw_vers`, `uname`, `mount` and `/dev/dri`, then runs the GL triangle test,
+`vulkaninfo --summary` and the Vulkan triangle test. It starts `msmsync` in the
+background, then reboots. The output goes to the console, which is the DRAM log,
+and is also copied to `/var/log/duetcheck.log` and `/var/log/msmsync.log` on the
+stick. The kernel log is saved to `/var/log/dmesg-boot.0.txt` every 2 s.
+
+Holding the power button erases the DRAM log, but the files on the stick survive
+it. To read them from slot A, copy the root partition and replay its journal on
+the copy, so the stick stays as Darwin left it:
+
+```sh
+dd if=/dev/sdX2 of=root.ext4 bs=4M
+e2fsck -fy root.ext4
+mount -o ro,loop root.ext4 /mnt
+```
+
+Mounting the stick's root read-write in Linux adds the journal features
+`journal_64bit` and `journal_checksum_v3`, which the kernel's ext4 driver does
+not take. After changing files on the stick, recreate the journal without them:
+
+```sh
+tune2fs -O ^has_journal /dev/sdX2
+tune2fs -J size=64 /dev/sdX2
+```
 
 ## The board
 
@@ -208,10 +267,63 @@ A healthy start reads `K1234Mmabcdefghijk`, followed by `printf initialized`.
    | VA start | 0x100000000 |
    | Timestamp | EINVAL: the driver does not answer it yet |
 
+7. **The timestamp parameter.** The driver answers `MSM_PARAM_TIMESTAMP` from
+   the GPU's always-on counter, which it reads only while the GPU runs.
+8. **Built from the darwin submodule.** The GPU stopped attaching:
+   `iommus (8 bytes) does not fit iommu@5040000's 1 cells`, then init failed
+   with error 19. The phandle search ran while the device tree was still
+   changing, and stopped at the first change. It now walks the tree again, as
+   the search by compatible already did. The GPU attached again, and the
+   timestamp read back as 0x4d5c37.
+9. **USB host.** The DWC3 core reads GSNPSID 0x5533330a, a DWC_usb3 rather than
+   the DWC_usb31 the xHCI driver took, and the firmware leaves it in host mode.
+   With it accepted and its interrupt rewritten to its INTID, 165, the two hubs
+   and the keyboard cover enumerate. With USB and the GPU on together, every
+   boot then stopped with a kernel data abort in `lck_ticket_assert_owned`.
+   Either one alone was clean.
+10. **The cause: the early I/O mapping.** Before the kernel's VM was up,
+   `io_map` reserved virtual space for `size` bytes, but mapped every page the
+   range touched. The DRAM log starts 0x3000 into a 16 KiB page, so its last
+   page shared a virtual address with the next early mapping, the per-CPU data.
+   Once the log was about 53 KB long, console text overwrote CPU 1's processor
+   structure. Only boots with both USB and the GPU on logged that much. With the
+   reservation covering every mapped page, the boot with both ran clean, and
+   all 8 copies of the log hold text right to their ends.
+11. **The full image, first boot.** The xHCI driver found the stick, and the
+   kernel mounted its root by UUID, read-write. launchd started, then
+   mDNSResponder, dbus, configd and ntpd. The GPU loaded its firmware and
+   started. The board was then reset after about 165 s, and the reset erased
+   the DRAM log. Only the kernel log saved on the stick was left.
+12. **With the check's output on the stick.** `msmsync` passed 33 checks:
+   - submits with in and out syncobjs, the reset and timeline cases;
+   - a sync file waking `poll` and `select`;
+   - a chain of 100 submits, each waiting on the last, at 147 µs each;
+   - a 3 s deadline that waits for its fence.
+
+   It then hung in the next step, a 300 ms deadline on a syncobj that never
+   gets a fence. Neither the deadline nor `timeout`'s signals ended the wait,
+   so the board had to be turned off.
+13. **With `msmsync` last, in the background.**
+   - `pdgltri`: EGL 1.5, `GL_RENDERER FD618`, OpenGL ES 3.2. The triangle is
+     drawn and read back.
+   - `vulkaninfo`: Turnip Adreno (TM) 618, Vulkan 1.3.354, device ID
+     0x6010800.
+   - `pdvktri`: the fence signals, and the covered pixels (1352 of 4096) and
+     sampled colours match the reference. Only the whole-image hash differs.
+     PASS.
+   - The reboot is clean. The ext4 root unmounts with no checksum failures and
+     no I/O errors, then `MACH Reboot` and a warm reset, so the DRAM log
+     survives.
+
 ## Open items
 
-- The msm driver has no answer for `MSM_PARAM_TIMESTAMP`, which timer queries
-  need.
+- `SYNCOBJ_WAIT` with `WAIT_FOR_SUBMIT`, on a syncobj that never gets a fence,
+  ignores its deadline and signals, so `msmsync` hangs in that step. Restart
+  takes about 47 s while it waits.
+- The USB stick logs many `BOT ... command failed` lines. Reads and writes are
+  not affected.
+- There is no Wi-Fi driver, and the clock starts at 2026-01-01 with nothing to
+  set it from.
 - The debug kernel logs a backtrace for each of the msm driver's physical
   memory descriptors over managed pages. The boot is not affected.
 - There is no display: the panel is not driven, so `pdmsmtest=2`'s
@@ -221,4 +333,5 @@ A healthy start reads `K1234Mmabcdefghijk`, followed by `printf initialized`.
 - The Acer Chromebook 513 (lazor) has the same SoC but has not been tried. It
   would need its own device trees and its own ramoops address.
 - A release kernel. The ramdisk's init is a static executable, and the kernel
-  refuses those outside development and debug builds.
+  refuses those outside development and debug builds. The full image has no
+  such init.
