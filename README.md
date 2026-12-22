@@ -28,6 +28,13 @@ make            # amd64 UEFI image, output/amd64-uefi/result
 make vm         # boot it in QEMU
 ```
 
+The full GUI images carry the Wayland desktop over the full userland:
+
+```sh
+make CONFIG=amd64-uefi-full   # amd64 UEFI, output/amd64-uefi-full/result
+make CONFIG=arm64-uefi-full   # arm64 UEFI for QEMU's virt machine, output/arm64-uefi-full/result
+```
+
 The Bluetooth validation image builds the Swift `bluetoothd` package from a
 revision the daemons submodule pins and stages the daemon, utility, launch service, Darwin PAL
 Bluetooth provider and CoreBluetooth frameworks with matching interface
