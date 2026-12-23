@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# chromebook-ramlog.py - read the DRAM console of a one-shot boot from a Chromebook's second kernel slot,
-# from the system in the first slot. Run as root.
+# chromebook-ramlog.py - read the DRAM console of a Chromebook's last boot from the USB stick, from the
+# system on its internal disk. Run as root.
 # The loader and the kernel keep 8 copies of a ring in the firmware's ramoops region: u32 magic "PDRL",
 # u32 head (bytes ever written), u32 data size, u32 boot count, then the ring. The system that boots next
 # rewrites a few header bytes of copies 0 and 4, so each byte is the bitwise majority of the copies.
