@@ -14,4 +14,8 @@ mkSwiftCMakePackage {
   # cairo-ft.h includes <ft2build.h> and <fontconfig/fontconfig.h>: fontconfig's include
   # directory is the one that holds fontconfig/
   cIncludeDirs = [ "freetype2" "fontconfig/.." ];
+  # QuickLook.swift is the debugger's image preview of a surface, over AppKit, which the package SDK does not have
+  preConfigure = ''
+    rm Sources/Cairo/QuickLook.swift
+  '';
 }
