@@ -35,6 +35,10 @@
   # Crypto re-exports CryptoKit, and swift-subprocess imports System
 , swiftSystem
 , cryptokit
+  # AppKit, CoreGraphics, QuartzCore and the frameworks they import, as
+  # Swift modules over the system's frameworks, for the packages that
+  # import them (systemFrameworks)
+, swiftFrameworks
 , swiftSysroot
 , targetTriple ? "x86_64-apple-darwin20.4"
   # PureDarwin C libraries, all of them on PKG_CONFIG_PATH, so one's .pc
@@ -65,6 +69,9 @@
   # a <Package>Config.cmake with these imported targets ("Target=Library")
 , cmakePackage ? null
 , cmakeTargets ? [ ]
+  # whether the package imports AppKit, CoreGraphics or QuartzCore, which it
+  # then builds over in place of its own stand-ins, as on macOS
+, systemFrameworks ? false
 }:
 
 let
@@ -148,7 +155,7 @@ stdenv.mkDerivation {
 
     # The SDK, and the runtime and Foundation as the resource directory.
     ln -s ${swiftSysroot} $work/MacOSX14.5.sdk
-    for package in ${swiftRuntime.dev} ${swiftRuntime} ${swiftSupplemental.dev} ${swiftSupplemental} ${swiftFoundation.dev} ${swiftFoundation} ${swiftFoundationOverlay.dev} ${swiftFoundationOverlay} ${swiftSystem.dev} ${swiftSystem}; do
+    for package in ${swiftRuntime.dev} ${swiftRuntime} ${swiftSupplemental.dev} ${swiftSupplemental} ${swiftFoundation.dev} ${swiftFoundation} ${swiftFoundationOverlay.dev} ${swiftFoundationOverlay} ${swiftSystem.dev} ${swiftSystem}${lib.optionalString systemFrameworks " ${swiftFrameworks.dev} ${swiftFrameworks}"}; do
       cp -rT --no-preserve=mode $package/usr/lib/swift $work/stage
     done
     resource=$work/resource
@@ -201,6 +208,10 @@ stdenv.mkDerivation {
     swift_flags="$swift_flags -I $work/stage -I $work/stage/_FoundationCShims -L $work/stage"
     swift_flags="$swift_flags -F ${swiftFoundationOverlay}/System/Library/Frameworks -F ${cryptokit}/System/Library/Frameworks"
     swift_flags="$swift_flags -I $work/deps/macosx/${arch} -I $work/deps -L $work/deps/macosx"
+    ${lib.optionalString systemFrameworks ''
+      # the frameworks' clang modules, and the OpenGL headers OpenGL's module includes
+      swift_flags="$swift_flags -F ${swiftFrameworks.dev}/System/Library/Frameworks -Xcc -I${swiftFrameworks.dev}/usr/include"
+    ''}
     swift_flags="$swift_flags -Xcc -U__OPTIMIZE__ -Xlinker -rpath -Xlinker /usr/lib/swift"
     swift_flags="$swift_flags$c_includes$c_libdirs ${lib.escapeShellArgs swiftFlags}"
 
