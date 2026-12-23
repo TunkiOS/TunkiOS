@@ -11,7 +11,8 @@ mkSwiftCMakePackage {
     hash = "sha256-bcw0dZCSJPDd9whLQ5D1ILYyRIjL/Sv2CER0fARFtkc=";
   };
   swiftDependencies = [ silica swift-cairo swift-fontconfig swift-dbus ];
-  cIncludeDirs = [ "cairo" "freetype2" ];
+  # cairo-ft.h includes <fontconfig/fontconfig.h>: fontconfig's include directory is the one that holds fontconfig/
+  cIncludeDirs = [ "cairo" "freetype2" "fontconfig/.." ];
   cmakeFlags = [
     "-DCACAO_ENABLE_LIBRARY_EVOLUTION=OFF"
     "-DCACAO_BUILD_HOST=OFF"
