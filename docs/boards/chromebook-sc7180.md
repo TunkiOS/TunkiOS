@@ -1,48 +1,19 @@
 # SC7180 Chromebook (trogdor wormdingler)
 
-The Lenovo IdeaPad Duet 3: a Qualcomm SC7180 tablet. It boots the kernel once,
-in RAM, from its second ChromeOS kernel slot. The board has no serial port that
-can be reached without a debug cable, so the console goes to DRAM. The system in
-the first slot reads it back after the board resets.
+The Lenovo IdeaPad Duet 3: a Qualcomm SC7180 tablet. It boots from a USB stick,
+which holds both the kernel and the root filesystem. Nothing is written to the
+internal disk, so the system installed there stays as it is, and the firmware's
+menu chooses between the two at each start. The board has no serial port that can
+be reached without a debug cable, so the console goes to DRAM. The internal
+system reads it back after the board resets.
 
-Status: the whole system boots, with its root filesystem on a USB stick. launchd
-and the base daemons start, and the Adreno 618 runs both GL ES 3.2 (freedreno)
-and Vulkan 1.3 (turnip) from userspace. The board then reboots cleanly back to
-the first slot. The bring-up log below says what each run showed.
+Status: the whole system boots. launchd and the base daemons start, and the
+Adreno 618 runs both GL ES 3.2 (freedreno) and Vulkan 1.3 (turnip) from
+userspace. The desktop image shows the Argon desktop on the internal panel, with
+the keyboard cover, touchpad and touchscreen working. The bring-up log below says
+what each run showed.
 
-## Building and booting
-
-```sh
-scripts/prepare.sh configs/arm64-chromebook-sc7180.conf output/arm64-chromebook-sc7180
-scripts/build.sh configs/arm64-chromebook-sc7180.conf output/arm64-chromebook-sc7180
-```
-
-The result is `puredarwin-sc7180-wormdingler.kpart`, a kernel partition signed
-with the developer keys. The board must be in developer mode. On the board, as
-root:
-
-```sh
-dd if=puredarwin-sc7180-wormdingler.kpart of=/dev/mmcblk1p2 bs=1M conv=fsync
-cgpt add -i 2 -P 15 -T 1 -S 0 /dev/mmcblk1
-reboot
-```
-
-Priority 15 with one try and not-successful makes the firmware try slot B once.
-The next boot falls back to slot A on its own: either the test init reboots, or
-the watchdog resets a hang. After that boot:
-
-```sh
-sudo scripts/chromebook-ramlog.py
-```
-
-If the screen stays black for more than a few minutes, hold the power button to
-turn the board off. Slot B has used its try, so the next boot is slot A.
-
-## Full image
-
-The full image keeps the kernel partition on the eMMC's slot B, but its root
-filesystem is on a USB stick in the USB-C port. The kernel finds it by UUID, with
-`boot-uuid=` in place of the ramdisk.
+## Building
 
 ```sh
 scripts/prepare.sh configs/arm64-lenovo-duet-3-image.conf output/arm64-chromebook-sc7180
@@ -54,33 +25,93 @@ The result holds two files:
 - `puredarwin-arm64-sc7180-wormdingler.img`: a 4.5 GB disk image, with a 256 MiB
   ESP the board does not use and a 4 GiB ext4 root with the UUID the kernel
   partition names.
-- `puredarwin-sc7180-wormdingler-usb.kpart`: the kernel partition, with no
-  ramdisk, and with `pdduetcheck=1` among its boot arguments.
+- `puredarwin-sc7180-wormdingler-usb.kpart`: the kernel partition, signed with the
+  developer keys. It finds its root by UUID, with `boot-uuid=`, and has
+  `pdduetcheck=1` among its boot arguments.
 
-From the system in slot A, as root, write the image to the stick, then the kernel
-partition to slot B. Check the stick's device name with `lsblk` first, because
-writing the image erases the stick.
+This system runs the boot check described below and does not light the panel. For
+the desktop, build the other target from the same tree:
 
 ```sh
-dd if=puredarwin-arm64-sc7180-wormdingler.img of=/dev/sdX bs=4M conv=fsync
-dd if=puredarwin-sc7180-wormdingler-usb.kpart of=/dev/mmcblk1p2 bs=1M conv=fsync
-cgpt add -i 2 -P 15 -T 1 -S 0 /dev/mmcblk1
-reboot
+TARGET=image-arm64-sc7180-wormdingler-desktop \
+  scripts/build.sh configs/arm64-lenovo-duet-3-image.conf output/arm64-chromebook-sc7180
 ```
 
-Write the whole image, without `conv=sparse`. Blocks it skips keep whatever the
-stick held before, and the ext4 root needs them to be zero.
+Its files are `puredarwin-arm64-sc7180-wormdingler-desktop.img` and
+`puredarwin-sc7180-wormdingler-desktop.kpart`. It has no boot check, and stays up
+until it is restarted.
+
+## Preparing the USB stick
+
+The disk image has no kernel partition, so it is added to the stick by hand. The
+commands run as root, on the board's internal system or on any Linux machine with
+`cgpt`. `/dev/sdX` is the stick. Check its name with `lsblk` first, because
+writing the image erases the stick. The stick must hold at least 8 GB.
+
+1. Write the image:
+
+   ```sh
+   dd if=puredarwin-arm64-sc7180-wormdingler.img of=/dev/sdX bs=4M conv=fsync
+   ```
+
+   Write the whole image, without `conv=sparse`. Blocks it skips keep whatever the
+   stick held before, and the ext4 root needs them to be zero.
+
+2. Move the backup partition table to the end of the stick, then add a 64 MiB
+   ChromeOS kernel partition right after the image:
+
+   ```sh
+   cgpt repair /dev/sdX
+   cgpt add -i 3 -b 8916992 -s 131072 -t kernel -l "Darwin Kernel" -P 10 -S 1 /dev/sdX
+   partprobe /dev/sdX
+   cgpt show /dev/sdX
+   ```
+
+   `cgpt repair` warns that the secondary header is invalid, which is what it then
+   fixes. Partition 3 must read `Type: ChromeOS kernel` and `priority=10 tries=0
+   successful=1`. Marked successful, it stays bootable however often it is started.
+
+3. Write the kernel partition:
+
+   ```sh
+   dd if=puredarwin-sc7180-wormdingler-usb.kpart of=/dev/sdX3 bs=1M conv=fsync
+   ```
+
+For a new kernel with the same root, repeat only step 3. Writing the image again
+replaces the partition table, so all three steps are needed.
+
+## Booting
+
+The board must be in developer mode, with booting from external disks allowed. If
+the firmware refuses the stick, run `enable_dev_usb_boot` as root in ChromeOS.
+
+1. Plug the stick into the USB-C port and restart the board.
+2. On the developer mode screen, press Ctrl+U or choose "Boot from external disk".
+
+Left alone, that screen starts the internal disk after 30 seconds. Any restart,
+the boot check's own included, therefore ends in the internal system unless the
+stick is chosen again. If the screen stays black for more than a few minutes, hold
+the power button to turn the board off, then start it again. The desktop image
+lights the panel, the other one leaves it black.
+
+Back in the internal system, read the last boot's console:
+
+```sh
+sudo scripts/chromebook-ramlog.py
+```
+
+## The boot check
 
 With `pdduetcheck=1`, launchd runs `/usr/local/libexec/duetcheck.sh`. It prints
 `sw_vers`, `uname`, `mount` and `/dev/dri`, then runs the GL triangle test,
-`vulkaninfo --summary` and the Vulkan triangle test. It starts `msmsync` in the
-background, then reboots. The output goes to the console, which is the DRAM log,
-and is also copied to `/var/log/duetcheck.log` and `/var/log/msmsync.log` on the
-stick. The kernel log is saved to `/var/log/dmesg-boot.0.txt` every 2 s.
+`vulkaninfo --summary`, the Vulkan triangle test and `msmsync`, and reboots. The
+output goes to the console, which is the DRAM log, and is also copied to
+`/var/log/duetcheck.log` on the stick. The kernel log is saved to
+`/var/log/dmesg-boot.0.txt` every 2 s.
 
 Holding the power button erases the DRAM log, but the files on the stick survive
-it. To read them from slot A, copy the root partition and replay its journal on
-the copy, so the stick stays as Darwin left it:
+it. To read them from the internal system, copy the root partition and replay its
+journal on the copy, so the stick stays as Darwin left it:
 
 ```sh
 dd if=/dev/sdX2 of=root.ext4 bs=4M
@@ -97,6 +128,15 @@ tune2fs -O ^has_journal /dev/sdX2
 tune2fs -J size=64 /dev/sdX2
 ```
 
+## The kernel partition alone
+
+`configs/arm64-lenovo-duet-3.conf` builds `puredarwin-sc7180-wormdingler.kpart`, a
+kernel partition with an 8 MiB ramdisk in place of the USB root. Its only program
+opens the GPU, prints its parameters and reboots, for early bring-up. It goes in
+the stick's kernel partition as in step 3 above, and does not use the stick's
+root. Its recorded runs were from the internal disk's second kernel slot, before
+the move to USB.
+
 ## The board
 
 | | |
@@ -111,11 +151,12 @@ tune2fs -J size=64 /dev/sdX2
 | ramoops | 1 MiB at 0xffec7000, reserved by the firmware |
 | Framebuffer | none from the firmware |
 | GPU | Adreno 618; GPU and GMU registers from 0x05000000 |
-| Storage | eMMC `mmcblk1`: IntKernelA (p1, from sector 8192) and IntKernelB (p2, from sector 73728), 32 MiB each, then the root |
+| Storage | eMMC `mmcblk1`: IntKernelA (p1, from sector 8192) and IntKernelB (p2, from sector 73728), 32 MiB each, then the root. Darwin uses none of it |
+| USB stick | ESP (p1, from sector 2048), ext4 root (p2, from sector 526336), kernel partition (p3, from sector 8916992, 64 MiB) |
 
 ## The boot chain
 
-1. The firmware loads a FIT from the kernel partition. The FIT holds:
+1. The firmware loads a FIT from the stick's kernel partition. The FIT holds:
    - the loader as an arm64 Linux-format `Image`, `kernel_noload` with lz4 compression;
    - the four wormdingler device trees, with one configuration for each.
 2. The loader is built with:
@@ -126,7 +167,8 @@ tune2fs -J size=64 /dev/sdX2
      - `EFI/BOOT/kernel`: the SC7180 debug kernel collection, with the msm GPU
        driver in it and other boards' drivers left out;
      - `EFI/BOOT/boot-args.txt`;
-     - `ramdisk.img.gz`: an 8 MiB ext4 image.
+     - `ramdisk.img.gz`: an 8 MiB ext4 image, only in the kernel partition that
+       has no root on the stick.
 3. The loader turns the firmware's device tree into the kernel's, as follows:
    - It builds `/arm-io` from the GIC's window, which is 0x17000000 plus 16 MiB.
    - It describes the ring as `uart0` with compatible `pd,ramlog`.
@@ -136,7 +178,8 @@ tune2fs -J size=64 /dev/sdX2
      tree. The build rewrites the GPU's interrupt in the device trees to start
      with its GIC INTID, 332, because the kernel reads the first cell of an
      interrupt specifier as the INTID.
-4. The ramdisk's `/sbin/launchd` is a static bring-up init. It:
+4. The kernel mounts the stick's root and runs its launchd. With the ramdisk
+   instead, `/sbin/launchd` is a static bring-up init. It:
    - opens `/dev/dri/renderD128`, which starts the GPU;
    - prints the msm parameters;
    - waits ten seconds, then reboots.
@@ -144,8 +187,8 @@ tune2fs -J size=64 /dev/sdX2
    The GPU microcode, `a630_sqe.fw` and `a630_gmu.bin`, is in
    `/Library/Firmware/qcom`.
 
-Boot arguments: `-v debug=0x2000a keepsyms=1 serial=3 -nogzalloc_mode
-no_interrupt_masked_debug=1 rd=md0 pdmsm=1 pdmsmtest=1`.
+With the ramdisk, the boot arguments are `-v debug=0x2000a keepsyms=1 serial=3
+-nogzalloc_mode no_interrupt_masked_debug=1 rd=md0 pdmsm=1 pdmsmtest=1`.
 
 ## The kernel board
 
@@ -163,7 +206,7 @@ things:
 ## The DRAM console
 
 The ring is in the first half of the ramoops region. That half holds two oops
-records, and the system in slot A rewrites only their headers when it boots.
+records, and the internal system rewrites only their headers when it boots.
 
 - **Layout:** 8 copies, each 0x10000 bytes. Each copy starts with a header of
   four u32s:
@@ -178,14 +221,14 @@ records, and the system in slot A rewrites only their headers when it boots.
   - the kernel's checkpoints;
   - after the checkpoints, the kernel's own `pd,ramlog` console.
 - **Reading it back:** the reader takes the bitwise majority of the 8 copies,
-  because slot A's boot rewrites a few bytes of copies 0 and 4. When two CPUs
+  because the internal system's boot rewrites a few bytes of copies 0 and 4. When two CPUs
   print at once, a copy can miss a byte, and the copies' heads drift apart by a
   byte or two. The reader then votes only over the largest group of copies that
   agree on the head. The reader first
   unbinds the ramoops driver. On this board, `read()` of `/dev/mem` fails over
   the region with EFAULT, but `mmap()` works.
 - **Lost area:** the loader's progress marks after the rings, at 0x80000 into
-  the region, fall in slot A's console zone and are lost.
+  the region, fall in the internal system's console zone and are lost.
 
 Checkpoints are single letters. They come straight after the loader's
 `[EBS] jumping to kernel`:
@@ -211,6 +254,9 @@ Checkpoints are single letters. They come straight after the loader's
 A healthy start reads `K1234Mmabcdefghijk`, followed by `printf initialized`.
 
 ## Bring-up log
+
+Runs 1 to 14 started from the internal disk's second kernel slot, slot B, set to
+boot once and fall back to slot A. That is no longer needed.
 
 1. **SC8280XP kernel collection.** The loader ran all the way: it parsed the
    device tree, unpacked the 41 MB collection and the ramdisk, exited boot
@@ -315,21 +361,30 @@ A healthy start reads `K1234Mmabcdefghijk`, followed by `printf initialized`.
      no I/O errors, then `MACH Reboot` and a warm reset, so the DRAM log
      survives.
 
+14. **The panel and the desktop.** The kernel lights the internal panel and shows
+   the text console on it. With the desktop image, the Argon desktop comes up,
+   drawn by the Adreno 618. The keyboard cover and touchpad work.
+15. **Started from the stick.** With the kernel partition on the USB stick too, the
+   firmware starts it from "Boot from external disk", and the internal disk is no
+   longer written. The touchscreen moves the pointer. A stylus and gestures with
+   several fingers are not supported.
+16. **`msmsync` to the end.** The 300 ms deadline that hung in run 12 now times out
+   after 302 ms. The kernel had compared deadlines with the uptime in place of the
+   calendar clock, and never told the driver of a pending signal. A wait without a
+   deadline now ends with EINTR when a signal arrives, and all checks pass.
+
 ## Open items
 
-- `SYNCOBJ_WAIT` with `WAIT_FOR_SUBMIT`, on a syncobj that never gets a fence,
-  ignores its deadline and signals, so `msmsync` hangs in that step. Restart
-  takes about 47 s while it waits.
 - The USB stick logs many `BOT ... command failed` lines. Reads and writes are
   not affected.
 - There is no Wi-Fi driver, and the clock starts at 2026-01-01 with nothing to
   set it from.
 - The debug kernel logs a backtrace for each of the msm driver's physical
   memory descriptors over managed pages. The boot is not affected.
-- There is no display: the panel is not driven, so `pdmsmtest=2`'s
-  framebuffer box cannot be seen.
 - The NVRAM sync at reboot fails harmlessly. The board has no NVRAM controller
   for the kernel.
+- The image build does not make the stick's kernel partition, so it is added by
+  hand.
 - The Acer Chromebook 513 (lazor) has the same SoC but has not been tried. It
   would need its own device trees and its own ramoops address.
 - A release kernel. The ramdisk's init is a static executable, and the kernel
