@@ -12,6 +12,8 @@ mkSwiftCMakePackage {
   };
   swiftDependencies = [ swift-png swift-jpeg swift-binary-parsing swift-math swift-argument-parser swift-freetype swift-fontconfig ];
   cIncludeDirs = [ "freetype2" ];
+  # SceneSCN's animations are QuartzCore's, and its geometry CoreGraphics', where the system has them
+  systemFrameworks = true;
   cmakeFlags = [
     "-DSCENE_BUILD_PHYSICS=ON"
     "-DSCENE_BUILD_SDL=OFF"
