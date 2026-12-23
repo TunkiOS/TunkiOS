@@ -3,12 +3,12 @@
 
 mkSwiftCMakePackage {
   pname = "swift-scene";
-  version = "unstable-a22d979ddf";
+  version = "unstable-72b9d947a1";
   src = fetchFromGitHub {
     owner = "PureSwift";
     repo = "swift-scene";
-    rev = "a22d979ddff726ed518e5251a386d641618d2a5a";
-    hash = "sha256-T+7cwqg7nfI9ZZu3L8+QFVPlImFISRnT/tJMLP/zfUs=";
+    rev = "72b9d947a193d7925f82f14df571e52fa489aa4a";
+    hash = "sha256-6fGYWQ+/TN4/h6e4bST9p1Hpuf3rT0p1GJ+Q8aQbXNg=";
   };
   swiftDependencies = [ swift-png swift-jpeg swift-binary-parsing swift-math swift-argument-parser swift-freetype swift-fontconfig ];
   cIncludeDirs = [ "freetype2" ];
