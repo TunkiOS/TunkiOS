@@ -189,12 +189,20 @@ stdenv.mkDerivation {
       c_includes="$c_includes -Xcc -I$found"
     done
 
+    # the C libraries' directories, where the linker finds the libraries their modules auto-link
+    c_libdirs=
+    for package in ${lib.concatStringsSep " " cOutputs}; do
+      for directory in $package/usr/lib $package/lib; do
+        if ls $directory/*.dylib >/dev/null 2>&1; then c_libdirs="$c_libdirs -L$directory"; fi
+      done
+    done
+
     swift_flags="-resource-dir $resource -ld-path=${nativeLd}/bin/ld"
     swift_flags="$swift_flags -I $work/stage -I $work/stage/_FoundationCShims -L $work/stage"
     swift_flags="$swift_flags -F ${swiftFoundationOverlay}/System/Library/Frameworks -F ${cryptokit}/System/Library/Frameworks"
     swift_flags="$swift_flags -I $work/deps/macosx/${arch} -I $work/deps -L $work/deps/macosx"
     swift_flags="$swift_flags -Xcc -U__OPTIMIZE__ -Xlinker -rpath -Xlinker /usr/lib/swift"
-    swift_flags="$swift_flags$c_includes ${lib.escapeShellArgs swiftFlags}"
+    swift_flags="$swift_flags$c_includes$c_libdirs ${lib.escapeShellArgs swiftFlags}"
 
     extra_cmake_flags=
     ${preConfigure}
