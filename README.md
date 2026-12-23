@@ -49,23 +49,23 @@ scripts/build.sh configs/amd64-uefi-bluetoothd.conf output/amd64-uefi-bluetoothd
 The regular `amd64-uefi.conf` remains available during Bluetooth hardware and
 bond-migration acceptance testing.
 
-The SC7180 Chromebook kernel partition (trogdor wormdingler, the Lenovo
-IdeaPad Duet 3) RAM-boots the kernel once from the board's second kernel
-slot, in developer mode:
+The SC7180 Chromebook (trogdor wormdingler, the Lenovo IdeaPad Duet 3) boots
+from a USB stick, in developer mode. Its internal disk is not written:
 
 ```sh
-scripts/prepare.sh configs/arm64-chromebook-sc7180.conf output/arm64-chromebook-sc7180
-scripts/build.sh configs/arm64-chromebook-sc7180.conf output/arm64-chromebook-sc7180
+scripts/prepare.sh configs/arm64-lenovo-duet-3-image.conf output/arm64-chromebook-sc7180
+scripts/build.sh configs/arm64-lenovo-duet-3-image.conf output/arm64-chromebook-sc7180
 ```
 
-`configs/arm64-lenovo-duet-3.conf` builds the same partition under the
-device's name.
+The result is a disk image for the stick, and a kernel partition to add to it.
+`docs/boards/chromebook-sc7180.md` describes preparing the stick, starting it
+from the firmware's menu, and building the desktop image. The board has no
+reachable serial port, so the console goes to DRAM. After a restart into the
+internal system, `scripts/chromebook-ramlog.py` prints it.
 
-On the board, as root, write `puredarwin-sc7180-wormdingler.kpart` to the
-second kernel partition, mark it to boot once with
-`cgpt add -i 2 -P 15 -T 1 -S 0 <disk>` and reboot. The board has no
-reachable serial port, so the console goes to DRAM. After the board returns
-to the first slot, `scripts/chromebook-ramlog.py` prints it.
+`configs/arm64-lenovo-duet-3.conf` builds only a kernel partition, with a
+ramdisk that tests the GPU and restarts. `configs/arm64-chromebook-sc7180.conf`
+builds the same one.
 
 libobjc and Foundation stay the base's. SwiftUI is the first framework to
 be replaced.
