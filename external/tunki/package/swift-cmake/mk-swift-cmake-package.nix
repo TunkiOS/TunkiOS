@@ -158,6 +158,13 @@ stdenv.mkDerivation {
     for package in ${swiftRuntime.dev} ${swiftRuntime} ${swiftSupplemental.dev} ${swiftSupplemental} ${swiftFoundation.dev} ${swiftFoundation} ${swiftFoundationOverlay.dev} ${swiftFoundationOverlay} ${swiftSystem.dev} ${swiftSystem}${lib.optionalString systemFrameworks " ${swiftFrameworks.dev} ${swiftFrameworks}"}; do
       cp -rT --no-preserve=mode $package/usr/lib/swift $work/stage
     done
+    # The runtime's placeholder modules for frameworks have nothing of them,
+    # so a package asking canImport of one would take a path it cannot build.
+    # Their libraries stay, for the apps that link them.
+    for module in ${lib.concatStringsSep " " (swiftRuntime.frameworkPlaceholders or [ ])}; do
+      ${lib.optionalString systemFrameworks ''if [ -e ${swiftFrameworks.dev}/usr/lib/swift/$module.swiftmodule ]; then continue; fi''}
+      rm -rf $work/stage/$module.swiftmodule
+    done
     resource=$work/resource
     mkdir -p $resource
     ln -s $work/stage $resource/macosx
