@@ -11,7 +11,8 @@ mkSwiftCMakePackage {
     hash = "sha256-6fGYWQ+/TN4/h6e4bST9p1Hpuf3rT0p1GJ+Q8aQbXNg=";
   };
   swiftDependencies = [ swift-png swift-jpeg swift-binary-parsing swift-math swift-argument-parser swift-freetype swift-fontconfig ];
-  cIncludeDirs = [ "freetype2" ];
+  # FontConfig.h includes <fontconfig/fontconfig.h>: fontconfig's include directory is the one that holds fontconfig/
+  cIncludeDirs = [ "freetype2" "fontconfig/.." ];
   # SceneSCN's animations are QuartzCore's, and its geometry CoreGraphics', where the system has them
   systemFrameworks = true;
   cmakeFlags = [
