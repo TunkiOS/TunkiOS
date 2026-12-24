@@ -3,16 +3,18 @@
 
 mkSwiftCMakePackage {
   pname = "cacao";
-  version = "unstable-9008c20222";
+  version = "unstable-599c1f42a7";
   src = fetchFromGitHub {
     owner = "PureSwift";
     repo = "Cacao";
-    rev = "9008c20222830d72f16a99cebd60a5d0fd606592";
-    hash = "sha256-bcw0dZCSJPDd9whLQ5D1ILYyRIjL/Sv2CER0fARFtkc=";
+    rev = "599c1f42a7cd23a69a98a57652e9b46d4e28c324";
+    hash = "sha256-tty8bzPe6ASqxPjY3ym5Ps9BvYs3rVp0p1MLnXexYDA=";
   };
   swiftDependencies = [ silica swift-cairo swift-fontconfig swift-dbus ];
   # cairo-ft.h includes <fontconfig/fontconfig.h>: fontconfig's include directory is the one that holds fontconfig/
   cIncludeDirs = [ "cairo" "freetype2" "fontconfig/.." ];
+  # Cacao's checks for what Tunki OS's Darwin lacks, which Apple's platforms have
+  swiftFlags = [ "-DTUNKIOS" ];
   cmakeFlags = [
     "-DCACAO_ENABLE_LIBRARY_EVOLUTION=OFF"
     "-DCACAO_BUILD_HOST=OFF"
